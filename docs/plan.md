@@ -72,6 +72,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Popup design — separate the two distance rules, keep full place names visible and put estimates below distances. Check mixed, single and empty selections on desktop and phone.
 - [x] Sidebar design — group each slider with its filters. Use clear results, a map key and a short explanation. Check both layouts and keep the data credit visible.
 - [ ] Appearance — start in dark mode. Let the user choose light or dark for the map and both panels. Keep the choice in this browser if storage is available.
+- [x] Amenity icons — use the same icons in the filters and the popup. Keep each result mark visible.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

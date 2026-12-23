@@ -1,4 +1,5 @@
 import { AMENITY_LABELS } from './amenities'
+import { amenityIcon } from './amenity-icon'
 import { AVOID_LABELS } from './avoid'
 import type { AvoidSite } from './avoid-binary'
 import { element } from './dom'
@@ -111,12 +112,19 @@ interface Measurement {
   readonly time?: string
 }
 
-function detailRow(status: RowStatus, label: string, place: string | null, measurement: Measurement): HTMLElement {
+function detailRow(
+  status: RowStatus,
+  label: string,
+  place: string | null,
+  measurement: Measurement,
+  icon?: SVGSVGElement,
+): HTMLElement {
+  const mark = element('span', {
+    className: 'status-icon',
+    attributes: { role: 'img', 'aria-label': STATUS_LABELS[status] },
+  })
   const row = element('li', { className: `detail-row ${status}` }, [
-    element('span', {
-      className: 'status-icon',
-      attributes: { role: 'img', 'aria-label': STATUS_LABELS[status] },
-    }),
+    icon ? element('span', { className: 'detail-symbol' }, [icon, mark]) : mark,
     element('span', { className: 'detail-amenity', text: label }),
     element('span', { className: 'detail-distance', text: measurement.distance }),
   ])
@@ -134,7 +142,7 @@ export function walkMeasurement(detail: AmenityDetail): Measurement {
 function amenityRow(detail: AmenityDetail): HTMLElement {
   const status = detail.withinRadius ? 'met' : 'missed'
   const placeText = detail.nearest?.place.name ?? 'None in the Bay Area data'
-  return detailRow(status, AMENITY_LABELS[detail.amenity], placeText, walkMeasurement(detail))
+  return detailRow(status, AMENITY_LABELS[detail.amenity], placeText, walkMeasurement(detail), amenityIcon(detail.amenity))
 }
 
 function avoidDistanceText(site: AvoidSite): string {

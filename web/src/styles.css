@@ -140,7 +140,8 @@ h1 svg {
   cursor: pointer;
 }
 
-.chip svg {
+.chip svg,
+.detail-symbol svg {
   width: 21px;
   height: 21px;
   fill: none;
@@ -454,11 +455,31 @@ input[type='range']::-moz-range-thumb {
 
 .detail-row {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 1px 10px;
   font-size: 14px;
   font-weight: 600;
+}
+
+.detail-symbol {
+  position: relative;
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.detail-symbol .status-icon {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  outline: 2px solid var(--surface);
+  transform: scale(0.8);
 }
 
 .status-icon {

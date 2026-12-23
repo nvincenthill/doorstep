@@ -14,13 +14,14 @@ import {
 } from './address-binary'
 import { addressFeatureCollection } from './address-features'
 import { chunksInBounds, createChunkCache, type ChunkCache, type LoadedChunk } from './address-loader'
+import { findAddressIndex, parseStreetIndex, suggestAddresses, type StreetEntry, type Suggestion } from './address-search'
 import { AMENITIES, AMENITY_LABELS, DEFAULT_AMENITIES } from './amenities'
 import { amenityIcon } from './amenity-icon'
 import { AVOID_LABELS, AVOID_TYPES } from './avoid'
 import { decodeAvoidTable, parseAvoidMeta } from './avoid-binary'
 import { fetchBytes, fetchJson, parsePlacesFile } from './data'
 import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, showDetailPopup } from './detail-popup'
-import { requireElement } from './dom'
+import { element, requireElement } from './dom'
 import { walkMinutes } from './geo'
 import { decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
 import { describeAddress, describeHex, type Detail, type HexGrid } from './hex-detail'
@@ -31,6 +32,7 @@ import {
   ADDRESS_ZOOM,
   createMap,
   DETAIL_ZOOM,
+  flyToPosition,
   onMapClick,
   setAddresses,
   setDetailHexes,
@@ -77,6 +79,7 @@ const MAX_DETAIL_HEXES = 60_000
 const ADDRESS_PREFETCH_ZOOM = ADDRESS_ZOOM - 0.5
 // About 12 chunks of a dense city, or 100 MB of decoded addresses at most.
 const MAX_CACHED_CHUNKS = 12
+const MAX_SUGGESTIONS = 8
 
 const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 
@@ -99,6 +102,10 @@ const ui = {
   detail: requireElement('detail', HTMLElement),
   release: requireElement('release', HTMLSpanElement),
   status: requireElement('status', HTMLDivElement),
+  searchForm: requireElement('search-form', HTMLFormElement),
+  search: requireElement('address-search', HTMLInputElement),
+  suggestions: requireElement('address-suggestions', HTMLDataListElement),
+  searchStatus: requireElement('search-status', HTMLParagraphElement),
 }
 
 function placeDetail(context: AppContext, detail: Detail | null): void {
@@ -185,6 +192,7 @@ function startApp(context: AppContext, initial: AppState): void {
     onAddress: (chunk, index) => select({ kind: 'address', chunk, index }),
     onHex: (cell) => select(cell === null ? null : { kind: 'hex', cell }),
   })
+  startAddressSearch(context, (chunk, index) => select({ kind: 'address', chunk, index }))
   popupLayout.addEventListener('change', () => update(state))
   context.map.on('resize', () => {
     if (context.detailPopup.isOpen()) panPopupIntoView(context.map, context.detailPopup)
@@ -231,6 +239,78 @@ function startAddressLoading(context: AppContext): void {
   }
   context.map.on('moveend', refresh)
   refresh()
+}
+
+function showSearchStatus(text: string): void {
+  ui.searchStatus.textContent = text
+  ui.searchStatus.hidden = text === ''
+}
+
+interface Found {
+  readonly loaded: LoadedChunk
+  readonly index: number
+}
+
+// A long street crosses chunks. Take the chunk with the exact number, or else
+// the first one with the street.
+async function findSuggestion(context: AppContext, suggestion: Suggestion): Promise<Found | null> {
+  const infos = suggestion.street.chunks.flatMap((position) => context.addressIndex.chunks[position] ?? [])
+  const loaded = await Promise.all(infos.map((info) => context.addressChunks.load(info)))
+  const found = loaded.flatMap((chunk) => {
+    const index = findAddressIndex(chunk.text, suggestion.street, suggestion.number)
+    return index === null ? [] : [{ loaded: chunk, index }]
+  })
+  const exact = found.find(({ loaded: chunk, index }) => chunk.text.number[index]?.toUpperCase() === suggestion.number)
+  return exact ?? found[0] ?? null
+}
+
+function startAddressSearch(context: AppContext, onFound: (chunk: string, index: number) => void): void {
+  // The street index is 0.8 MB, so load it only when the person starts a search.
+  const streets: { request: Promise<ReadonlyArray<StreetEntry>> | null } = { request: null }
+  const loadStreets = (): Promise<ReadonlyArray<StreetEntry>> => {
+    streets.request ??= fetchJson(`${import.meta.env.BASE_URL}data/addresses/streets.json`).then(parseStreetIndex)
+    return streets.request
+  }
+  const search = async (): Promise<void> => {
+    const [suggestion] = suggestAddresses(await loadStreets(), ui.search.value, 1)
+    if (suggestion === undefined) {
+      showSearchStatus('No street matches. Try the street name and the city.')
+      return
+    }
+    const found = await findSuggestion(context, suggestion)
+    if (found === null) {
+      showSearchStatus(`No address found on ${suggestion.street.name}.`)
+      return
+    }
+    const { loaded, index } = found
+    const label = addressLabel(loaded.text, index)
+    const exact = suggestion.number === null || loaded.text.number[index]?.toUpperCase() === suggestion.number
+    showSearchStatus(exact ? '' : `No ${suggestion.number ?? ''} on ${suggestion.street.name}. This is ${label}.`)
+    flyToPosition(context.map, { lon: loaded.chunk.lon[index] ?? 0, lat: loaded.chunk.lat[index] ?? 0 })
+    onFound(loaded.chunk.cell, index)
+  }
+  const fail = (error: unknown): void => {
+    showSearchStatus(`The search failed. ${error instanceof Error ? error.message : ''}`)
+  }
+  ui.search.addEventListener('focus', () => void loadStreets().catch(fail), { once: true })
+  ui.search.addEventListener('input', (event) => {
+    showSearchStatus('')
+    // A pick from the list arrives as an input event that is not typing.
+    if (!(event instanceof InputEvent) || event.inputType === 'insertReplacementText') {
+      search().catch(fail)
+      return
+    }
+    loadStreets()
+      .then((all) => {
+        const options = suggestAddresses(all, ui.search.value, MAX_SUGGESTIONS)
+        ui.suggestions.replaceChildren(...options.map((option) => element('option', { attributes: { value: option.label } })))
+      })
+      .catch(fail)
+  })
+  ui.searchForm.addEventListener('submit', (event) => {
+    event.preventDefault()
+    search().catch(fail)
+  })
 }
 
 async function loadAddressChunk(info: AddressChunkInfo, distanceStep: number): Promise<LoadedChunk> {

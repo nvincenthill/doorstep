@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+
+import type { AddressText } from './address-binary'
+import { findAddressIndex, parseQuery, parseStreetIndex, suggestAddresses } from './address-search'
+
+const streets = parseStreetIndex({
+  cities: ['', 'Oakland', 'San Francisco'],
+  streets: [
+    ['21st St', 2, [4]],
+    ['21st Ave', 1, [7]],
+    ['Market St', 2, [4, 5]],
+    ['Market Place Dr', 1, [7]],
+    ['Ridge Rd', 0, [9]],
+  ],
+})
+
+describe('parseQuery', () => {
+  it('takes a leading number and maps long forms to the short ones', () => {
+    expect(parseQuery('3246 21st Street, San Francisco')).toEqual({
+      number: '3246',
+      words: ['21st', 'st', 'san', 'francisco'],
+    })
+  })
+
+  it('reads an ordinal as part of the street, not as a house number', () => {
+    expect(parseQuery('21st st')).toEqual({ number: null, words: ['21st', 'st'] })
+    expect(parseQuery('12a 1st ave')).toEqual({ number: '12A', words: ['1st', 'ave'] })
+  })
+
+  it('has no number when the query starts with a word', () => {
+    expect(parseQuery('Market')).toEqual({ number: null, words: ['market'] })
+  })
+
+  it('handles an empty query', () => {
+    expect(parseQuery('  ')).toEqual({ number: null, words: [] })
+  })
+})
+
+describe('suggestAddresses', () => {
+  it('matches the start of each word in the street and the city', () => {
+    const labels = suggestAddresses(streets, '3246 21st st san fran', 5).map((suggestion) => suggestion.label)
+    expect(labels).toEqual(['3246 21st St, San Francisco'])
+  })
+
+  it('puts the shorter street name first', () => {
+    const labels = suggestAddresses(streets, 'market', 5).map((suggestion) => suggestion.label)
+    expect(labels).toEqual(['Market St, San Francisco', 'Market Place Dr, Oakland'])
+  })
+
+  it('leaves out an empty city', () => {
+    expect(suggestAddresses(streets, 'ridge', 5)[0]?.label).toBe('Ridge Rd')
+  })
+
+  it('stops at the limit', () => {
+    expect(suggestAddresses(streets, '21st', 1)).toHaveLength(1)
+  })
+
+  it('suggests nothing for only a number or for no match', () => {
+    expect(suggestAddresses(streets, '3246', 5)).toEqual([])
+    expect(suggestAddresses(streets, 'nowhere', 5)).toEqual([])
+  })
+})
+
+describe('parseStreetIndex', () => {
+  it('rejects a bad city index', () => {
+    expect(() => parseStreetIndex({ cities: [], streets: [['A St', 3, [1]]] })).toThrow(/types/)
+  })
+})
+
+describe('findAddressIndex', () => {
+  const text: AddressText = {
+    streets: ['21st St', 'Market St'],
+    cities: ['San Francisco'],
+    number: ['100', '3240', '3250', '3250'],
+    street: [1, 0, 0, 1],
+    city: [0, 0, 0, 0],
+  }
+  const street = streets.find((entry) => entry.name === '21st St')
+  if (street === undefined) throw new Error('Missing fixture street')
+
+  it('finds the exact number on the street', () => {
+    expect(findAddressIndex(text, street, '3250')).toBe(2)
+  })
+
+  it('falls back to the nearest number on the street', () => {
+    expect(findAddressIndex(text, street, '3243')).toBe(1)
+  })
+
+  it('takes the first address without a number', () => {
+    expect(findAddressIndex(text, street, null)).toBe(1)
+  })
+
+  it('returns null when the chunk does not have the street', () => {
+    const other = streets.find((entry) => entry.name === 'Ridge Rd')
+    if (other === undefined) throw new Error('Missing fixture street')
+    expect(findAddressIndex(text, other, '1')).toBeNull()
+  })
+})

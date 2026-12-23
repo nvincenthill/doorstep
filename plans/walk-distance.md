@@ -57,7 +57,9 @@
   - The app loads only the chunks that touch the view, and keeps the last 12 in memory. Only the addresses in the view plus a margin go to the map.
   - The Zillow address URL (`/homes/<address>_rb/`) is not checked in a real browser yet, the same as the hex links.
   - Coordination: a dark theme is in progress in the same files. At the user's choice, this commit has only my changes, plus `theme.ts` and the `themeColor` calls on my new lines.
-- [ ] 6. Address search.
+- [x] 6. Address search.
+  - Result: a search box under the header. The street index (0.8 MB gzip) loads when the box gets focus. Suggestions come from a `<datalist>`: each word must start a word of the street or the city, and "street" matches "St". Enter or a pick flies to the address and selects it. Checked in a browser: "3246 21st st san f" gives one suggestion and the address in 0.7 s. A number that does not exist gives the nearest number with a note, and a street with no match gives a message.
+  - Fix found by a test: "21st" starts with a digit, but it is a street word, not a house number.
 - [ ] 7. Summary in addresses, README, deploy.
 
 ## Risks

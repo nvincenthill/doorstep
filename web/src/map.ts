@@ -151,6 +151,13 @@ function addAddressLayers(map: MapLibreMap, fillColor: ExpressionSpecification |
   })
 }
 
+// Close enough that the address dots show and one block fills the view.
+const SEARCH_RESULT_ZOOM = 17
+
+export function flyToPosition(map: MapLibreMap, position: LonLat): void {
+  map.flyTo({ center: [position.lon, position.lat], zoom: Math.max(map.getZoom(), SEARCH_RESULT_ZOOM) })
+}
+
 export function setAddresses(map: MapLibreMap, addresses: FeatureCollection<Point, AddressProperties>): void {
   map.getSource<GeoJSONSource>(ADDRESS_SOURCE)?.setData(addresses)
 }

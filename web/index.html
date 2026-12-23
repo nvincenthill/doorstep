@@ -37,6 +37,20 @@
         </div>
       </header>
 
+      <form id="search-form" class="group search" role="search">
+        <label class="label" for="address-search">Find an address</label>
+        <input
+          id="address-search"
+          type="search"
+          list="address-suggestions"
+          placeholder="3246 21st St, San Francisco"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <datalist id="address-suggestions"></datalist>
+        <p id="search-status" class="muted search-status" role="status" hidden></p>
+      </form>
+
       <section class="group filters">
         <h2 class="label">Amenities <span id="amenity-count"></span></h2>
         <div id="amenity-chips" class="chips" role="group" aria-label="Amenities"></div>

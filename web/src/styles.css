@@ -686,6 +686,21 @@ input[type='range']::-moz-range-thumb {
   gap: 10px;
 }
 
+.search input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+
+.search-status {
+  font-size: 13px;
+}
+
 /* Leave room on the right for the close button. */
 .detail-address {
   font-size: 15px;

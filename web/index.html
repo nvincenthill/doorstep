@@ -38,12 +38,17 @@
       </header>
 
       <form id="search-form" class="group search" role="search">
-        <label class="label" for="address-search">Find an address</label>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="7.5" />
+          <path d="m16 16 5 5" />
+        </svg>
         <input
           id="address-search"
           type="search"
           list="address-suggestions"
-          placeholder="3246 21st St, San Francisco"
+          aria-label="Find an address"
+          placeholder="Find an address"
+          title="Try 3246 21st St, San Francisco"
           autocomplete="off"
           spellcheck="false"
         />

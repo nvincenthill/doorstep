@@ -7,7 +7,7 @@ import { formatDistance, walkMinutes } from './geo'
 import type { AmenityDetail, AvoidDetail, Detail } from './hex-detail'
 import { MAX_WALK_METERS } from './hex-binary'
 import { cellBounds } from './hex-viewport'
-import { ALL_MATCH_COLOR, partialColors, type MatchCounts, type Selection } from './scoring'
+import { ALL_MATCH_COLOR, partialColors, type MatchColor, type MatchCounts, type Selection } from './scoring'
 import { zillowAddressUrl, zillowUrl } from './zillow'
 
 const numberFormat = new Intl.NumberFormat('en-US')
@@ -61,13 +61,13 @@ export function summaryHint(counts: MatchCounts, selection: Selection): string {
   return selection.amenities.length > 0 ? 'Try a longer walk or fewer amenities.' : ''
 }
 
-function swatch(color: string): HTMLElement {
+function swatch(color: MatchColor): HTMLElement {
   const node = element('span', { className: 'swatch' })
-  node.style.background = color
+  node.style.background = `light-dark(${color.light}, ${color.dark})`
   return node
 }
 
-function legendItem(colors: ReadonlyArray<string>, label: string, count: number): HTMLElement {
+function legendItem(colors: ReadonlyArray<MatchColor>, label: string, count: number): HTMLElement {
   const unit = count === 1 ? 'hexagon' : 'hexagons'
   return element('div', { className: 'legend-item' }, [
     element('span', { className: 'swatch-row' }, colors.map(swatch)),

@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { makeAvoidTable } from './avoid-table-fixture'
 import { makeHexTable } from './hex-table-fixture'
 import { ALL_MATCH_COLOR, NO_MATCH_COLOR, countMatches, countMet, fillColorExpression, partialColors } from './scoring'
+import { themeColor } from './theme'
+
+const fullColor = themeColor(ALL_MATCH_COLOR.light, ALL_MATCH_COLOR.dark)
 
 // Order: grocery, gym, coffee, park, pharmacy, school, transit, library
 const table = makeHexTable(
@@ -82,10 +85,10 @@ describe('partialColors', () => {
     expect(partialColors(0)).toEqual([])
   })
 
-  it('goes from light to dark', () => {
+  it('increases contrast in both themes', () => {
     const colors = partialColors(4)
-    expect(colors[0]).toBe('#cce3fd')
-    expect(colors[colors.length - 1]).toBe('#519ced')
+    expect(colors[0]).toEqual({ light: '#cce3fd', dark: '#304b72' })
+    expect(colors[colors.length - 1]).toEqual({ light: '#519ced', dark: '#51abfb' })
   })
 })
 
@@ -99,7 +102,7 @@ describe('fillColorExpression', () => {
       'match',
       ['case', ['<=', ['get', 'park'], 500], 1, 0],
       1,
-      ALL_MATCH_COLOR,
+      fullColor,
       0,
       NO_MATCH_COLOR,
       NO_MATCH_COLOR,
@@ -109,9 +112,9 @@ describe('fillColorExpression', () => {
   it('sums the terms and adds partial stops for many amenities', () => {
     const expression = fillColorExpression({ amenities: ['grocery', 'gym', 'coffee'], radius: 800, ...noAvoid })
     expect(JSON.stringify(expression)).toContain('["match",["+",')
-    expect(expression).toContain(ALL_MATCH_COLOR)
-    expect(expression).toContain('#cce3fd')
-    expect(expression).toContain('#519ced')
+    expect(expression).toContainEqual(fullColor)
+    expect(expression).toContainEqual(themeColor('#cce3fd', '#304b72'))
+    expect(expression).toContainEqual(themeColor('#519ced', '#51abfb'))
   })
 
   it('hides the hexagons that are too close to an avoid type', () => {
@@ -126,6 +129,6 @@ describe('fillColorExpression', () => {
 
   it('uses the full-match color when only avoid types are selected', () => {
     const expression = fillColorExpression({ amenities: [], radius: 500, avoid: ['airport'], avoidRadius: 1000 })
-    expect(expression).toEqual(['case', ['any', ['<', ['get', 'avoid_airport'], 1000]], NO_MATCH_COLOR, ALL_MATCH_COLOR])
+    expect(expression).toEqual(['case', ['any', ['<', ['get', 'avoid_airport'], 1000]], NO_MATCH_COLOR, fullColor])
   })
 })

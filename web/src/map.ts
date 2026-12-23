@@ -7,7 +7,7 @@ import type { AddressProperties } from './address-features'
 import type { LonLat } from './hex-detail'
 import { cellPolygon, type HexProperties } from './hex-features'
 import type { Bounds } from './hex-viewport'
-import { themeColor } from './theme'
+import { loadTheme, setupTheme, themeColor, themedLayer } from './theme'
 
 const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
 const OVERVIEW_SOURCE = 'hexes-overview'
@@ -28,9 +28,12 @@ const SELECTED_COLOR = themeColor('#111827', '#fff')
 setWorkerUrl(workerUrl)
 
 export function createMap(container: HTMLElement): Promise<MapLibreMap> {
+  const theme = loadTheme()
   const map = new MapLibreMap({
     container,
     style: BASEMAP_STYLE,
+    globalState: { theme },
+    transformStyle: (_, style) => ({ ...style, layers: style.layers.map(themedLayer) }),
     center: [-122.3, 37.78],
     zoom: 10,
     minZoom: 8,
@@ -39,6 +42,10 @@ export function createMap(container: HTMLElement): Promise<MapLibreMap> {
       [-120.5, 39.3],
     ],
     attributionControl: { compact: true },
+  })
+  const styleReady = map.once('style.load')
+  setupTheme(theme, (next) => {
+    void styleReady.then(() => map.setGlobalStateProperty('theme', next))
   })
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
   return new Promise((resolve) => map.once('load', () => resolve(map)))

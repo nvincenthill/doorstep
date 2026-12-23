@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,14 +11,30 @@
     <div id="map" aria-label="Map of the SF Bay Area"></div>
     <aside class="panel" aria-label="Filters">
       <header class="panel-header">
-        <h1>
-          <svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true">
-            <path fill="currentColor" d="M16 1.5 29 9v14l-13 7.5L3 23V9z" />
-            <path fill="white" d="M9 15.5 16 9l7 6.5v7h-5v-5h-4v5H9z" />
+        <div class="identity">
+          <svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true">
+            <path fill="currentColor" fill-rule="evenodd" d="M16 1.5 29 9v14l-13 7.5L3 23V9z M9 15.5 16 9l7 6.5v7h-5v-5h-4v5H9z" />
           </svg>
-          Doorstep
-        </h1>
-        <span class="muted">SF Bay Area</span>
+          <div>
+            <h1>Doorstep</h1>
+            <span class="muted">SF Bay Area</span>
+          </div>
+        </div>
+        <div class="theme-switch" role="radiogroup" aria-label="Appearance">
+          <label>
+            <input type="radio" name="theme" value="dark" aria-label="Dark mode" checked />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9.3 9.3 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z" /></svg>
+            Dark
+          </label>
+          <label>
+            <input type="radio" name="theme" value="light" aria-label="Light mode" />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+            </svg>
+            Light
+          </label>
+        </div>
       </header>
 
       <section class="group filters">

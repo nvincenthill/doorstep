@@ -4,6 +4,7 @@ import { AMENITIES, type Amenity } from './amenities'
 import { AVOID_TYPES, avoidKey, type AvoidType } from './avoid'
 import type { AvoidTable } from './avoid-binary'
 import type { HexTable } from './hex-binary'
+import { themeColor } from './theme'
 
 export interface Selection {
   readonly amenities: ReadonlyArray<Amenity>
@@ -17,10 +18,22 @@ export interface MatchCounts {
   readonly some: number
 }
 
-// Steps 100–350 of the reference sequential blue ramp for "some". The gap to
-// step 700 for "all" is large on purpose, so full matches stand out at a glance.
-const PARTIAL_RAMP = ['#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#519ced'] as const
-export const ALL_MATCH_COLOR = '#0e3d7e'
+export interface MatchColor {
+  readonly light: string
+  readonly dark: string
+}
+
+// Full matches have the most contrast with the basemap in each theme.
+const PARTIAL_RAMP: ReadonlyArray<MatchColor> = [
+  { light: '#cce3fd', dark: '#304b72' },
+  { light: '#b6d5f8', dark: '#365d92' },
+  { light: '#9dc8f7', dark: '#3870b1' },
+  { light: '#84b9f3', dark: '#3686cf' },
+  { light: '#6aabf1', dark: '#3c99e6' },
+  { light: '#519ced', dark: '#51abfb' },
+]
+export const ALL_MATCH_COLOR: MatchColor = { light: '#0e3d7e', dark: '#9aeaff' }
+const fullColor = themeColor(ALL_MATCH_COLOR.light, ALL_MATCH_COLOR.dark)
 export const NO_MATCH_COLOR = 'rgba(0, 0, 0, 0)'
 
 interface Threshold {
@@ -75,7 +88,7 @@ export function countMatches(table: HexTable, avoidTable: AvoidTable, selection:
   return { all, some }
 }
 
-export function partialColors(selectedCount: number): ReadonlyArray<string> {
+export function partialColors(selectedCount: number): ReadonlyArray<MatchColor> {
   const partialSteps = Math.max(0, selectedCount - 1)
   return Array.from({ length: partialSteps }, (_, index) => {
     const position = partialSteps === 1 ? 0 : index / (partialSteps - 1)
@@ -99,13 +112,13 @@ function metExpression(selection: Selection): ExpressionSpecification {
 
 function amenityColorExpression(selection: Selection): ExpressionSpecification | string {
   const total = selection.amenities.length
-  if (total === 0) return ALL_MATCH_COLOR
-  const partialStops = partialColors(total).flatMap((color, index) => [index + 1, color])
+  if (total === 0) return fullColor
+  const partialStops = partialColors(total).flatMap((color, index) => [index + 1, themeColor(color.light, color.dark)])
   return [
     'match',
     metExpression(selection),
     total,
-    ALL_MATCH_COLOR,
+    fullColor,
     0,
     NO_MATCH_COLOR,
     ...partialStops,

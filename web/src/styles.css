@@ -331,8 +331,7 @@ input[type='range'] {
     border-radius: var(--radius) var(--radius) 0 0;
   }
 
-  .panel-header p,
-  .footnote {
+  .panel-header p {
     display: none;
   }
 

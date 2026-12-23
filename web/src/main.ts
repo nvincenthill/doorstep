@@ -61,10 +61,13 @@ function startApp(context: AppContext, initial: AppState): void {
   // The one piece of mutable state: the latest UI state, replaced on each change.
   let state = initial
   let frame = 0
-  const update = (next: AppState): void => {
+  const update = (next: AppState, afterRender?: () => void): void => {
     state = next
     cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => render(context, state, update))
+    frame = requestAnimationFrame(() => {
+      render(context, state, update)
+      afterRender?.()
+    })
   }
   createAmenityChips(ui.chips, (amenity) =>
     update({ ...state, selection: { ...state.selection, amenities: toggleAmenity(state.selection.amenities, amenity) } }),
@@ -72,7 +75,10 @@ function startApp(context: AppContext, initial: AppState): void {
   ui.radius.addEventListener('input', () =>
     update({ ...state, selection: { ...state.selection, radius: Number(ui.radius.value) } }),
   )
-  onHexClick(context.map, (cell) => update({ ...state, selectedCell: cell }))
+  // On a phone the details sit below the fold of the bottom sheet, so bring them into view.
+  onHexClick(context.map, (cell) =>
+    update({ ...state, selectedCell: cell }, () => ui.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' })),
+  )
   render(context, state, update)
 }
 

@@ -16,3 +16,7 @@
 - 2026-12-23 12:25 — MapLibre 6 needs `setWorkerUrl` with the URL that Vite emits. Without it, the map never loads after a build.
 - 2026-12-23 12:25 — Excluded freight railroads, rail yards and tourist railways from rail stations (30 places). Overture tags them as `train_station`.
 - 2026-12-23 12:25 — Lighter ramp (steps 100–350) for partial matches, so the step-700 full matches stand out.
+- 2026-12-23 12:40 — Slice 6: added a GitHub Pages workflow (lint, test, build, deploy) and replaced the harness README with the product README. The deploy waits for a repo and a push, because pushes from this session are blocked.
+- 2026-12-23 12:40 — Slice 7 done: the transfer is 0.33 MB JS, 0.15 MB worker, 1.01 MB hexes and 0.45 MB places (gzip). Ready in 3.0 s in headless Chromium with a software GPU. The layout works at 375 px.
+- 2026-12-23 12:40 — Kept the data credit visible on phones, because the ODbL licence of the Overture buildings data requires attribution.
+- 2026-12-23 12:40 — A tap on a hexagon scrolls the details into view, because on a phone they are below the fold of the bottom sheet.

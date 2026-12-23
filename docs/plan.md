@@ -62,8 +62,8 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Slice 3: Map shell — Vite + TS + MapLibre app that loads `hexes.json` and draws all the hexes on the OpenFreeMap basemap — done when: typecheck, lint and tests pass, and the map shows the hexes in a browser.
 - [x] Slice 4: Filters — amenity toggles and a radius slider drive the hex style through a paint expression, with a legend — done when: the Vitest tests for scoring pass, and a toggle or slider change updates the map in less than 100 ms in the browser.
 - [x] Slice 5: Hex details — a click on a hex shows the nearest place of each selected type, with the name and the distance — done when: the Vitest tests for the nearest-place lookup pass, and a click on a hex in SF shows correct places.
-- [ ] Slice 6: Deploy and README — build, deploy to a free static host, and write the README — done when: the public URL loads and works in a new browser profile.
-- [ ] Slice 7: Design polish and performance — layout at phone width, empty and loading states, a check of the data size and load time — done when: the first load is less than 3 s on a fast connection and the layout works at 375 px width.
+- [ ] Slice 6 (code done; the deploy waits for the user to create the GitHub repo and push): Deploy and README — build, deploy to a free static host, and write the README — done when: the public URL loads and works in a new browser profile.
+- [x] Slice 7: Design polish and performance — layout at phone width, empty and loading states, a check of the data size and load time — done when: the first load is less than 3 s on a fast connection and the layout works at 375 px width.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

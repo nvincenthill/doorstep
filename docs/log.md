@@ -33,3 +33,4 @@
 - 2026-12-23 12:33 — Measured with the avoid data: ready in 1.8 s in headless Chromium from a local server, 36–44 ms for a slider frame, and about 165 MB for the heap and buffers when zoomed in.
 - 2026-12-23 12:38 — Slice 10 done: links to Zillow, not listings in the app. Zillow has no open listings API, and the app has no backend. The links use the rectangle around the hexagon with no margin.
 - 2026-12-23 12:38 — The Zillow URL format is not official, and nobody has confirmed it in a real browser yet. Only `web/src/zillow.ts` contains the format, so a change is small.
+- 2026-12-23 12:41 — The hexagon details now show in a popup on the map on desktop, because the user asked for it. Below 868 px, the popup does not fit next to the sidebar, so the details stay in the panel.

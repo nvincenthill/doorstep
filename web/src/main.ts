@@ -2,12 +2,13 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './styles.css'
 
 import { getHexagonAreaAvg } from 'h3-js'
-import type { Map as MapLibreMap } from 'maplibre-gl'
+import type { Map as MapLibreMap, Popup } from 'maplibre-gl'
 
 import { AMENITIES, AMENITY_LABELS, DEFAULT_AMENITIES } from './amenities'
 import { AVOID_LABELS, AVOID_TYPES } from './avoid'
 import { decodeAvoidTable, parseAvoidMeta } from './avoid-binary'
 import { fetchBytes, fetchJson, parsePlacesFile } from './data'
+import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, showDetailPopup } from './detail-popup'
 import { requireElement } from './dom'
 import { decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
 import { describeHex, type HexGrid } from './hex-detail'
@@ -50,6 +51,7 @@ interface AppData {
 
 interface AppContext extends AppData {
   readonly map: MapLibreMap
+  readonly detailPopup: Popup
   readonly hexAreaKm2: number
 }
 
@@ -59,6 +61,8 @@ const DETAIL_PREFETCH_ZOOM = DETAIL_ZOOM - 0.5
 const DETAIL_VIEW_PADDING = 0.5
 // A guard for very large screens: past this, keep the old detail data.
 const MAX_DETAIL_HEXES = 60_000
+
+const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 
 const ui = {
   chips: requireElement('amenity-chips', HTMLDivElement),
@@ -72,9 +76,28 @@ const ui = {
   summaryHeadline: requireElement('summary-headline', HTMLParagraphElement),
   summaryDetail: requireElement('summary-detail', HTMLParagraphElement),
   legend: requireElement('legend', HTMLDivElement),
+  detailSlot: requireElement('detail-slot', HTMLDivElement),
   detail: requireElement('detail', HTMLElement),
   release: requireElement('release', HTMLSpanElement),
   status: requireElement('status', HTMLDivElement),
+}
+
+function placeDetail(context: AppContext, selectedCell: string | null): void {
+  if (selectedCell !== null && popupLayout.matches) {
+    showDetailPopup(context.map, context.detailPopup, ui.detail, selectedCell)
+    return
+  }
+  context.detailPopup.remove()
+  if (ui.detail.parentElement !== ui.detailSlot) ui.detailSlot.append(ui.detail)
+}
+
+function revealDetail(context: AppContext): void {
+  if (context.detailPopup.isOpen()) {
+    panPopupIntoView(context.map, context.detailPopup)
+    return
+  }
+  // On a phone the details sit below the fold of the bottom sheet, so bring them into view.
+  ui.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 }
 
 function render(context: AppContext, state: AppState, update: (next: AppState) => void): void {
@@ -93,6 +116,7 @@ function render(context: AppContext, state: AppState, update: (next: AppState) =
       ? null
       : describeHex(selectedCell, [context.detail, context.overview], selection, context.placesByAmenity)
   renderDetail(ui.detail, detail, selection, () => update({ ...state, selectedCell: null }))
+  placeDetail(context, selectedCell)
 }
 
 function startApp(context: AppContext, initial: AppState): void {
@@ -119,10 +143,8 @@ function startApp(context: AppContext, initial: AppState): void {
   ui.radius.addEventListener('input', () =>
     update({ ...state, selection: { ...state.selection, radius: Number(ui.radius.value) } }),
   )
-  // On a phone the details sit below the fold of the bottom sheet, so bring them into view.
-  onHexClick(context.map, (cell) =>
-    update({ ...state, selectedCell: cell }, () => ui.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' })),
-  )
+  onHexClick(context.map, (cell) => update({ ...state, selectedCell: cell }, () => revealDetail(context)))
+  popupLayout.addEventListener('change', () => update(state))
   render(context, state, update)
 }
 
@@ -191,7 +213,12 @@ async function main(): Promise<void> {
   addHexLayers(map, overviewHexes, fillColorExpression(initial.selection))
   ui.release.textContent = `release ${data.detail.hexes.release}`
   ui.status.hidden = true
-  const context: AppContext = { map, ...data, hexAreaKm2: getHexagonAreaAvg(data.detail.hexes.resolution, 'km2') }
+  const context: AppContext = {
+    map,
+    detailPopup: createDetailPopup(),
+    ...data,
+    hexAreaKm2: getHexagonAreaAvg(data.detail.hexes.resolution, 'km2'),
+  }
   startApp(context, initial)
   startDetailLoading(context)
 }

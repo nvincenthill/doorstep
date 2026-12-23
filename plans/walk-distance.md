@@ -1,0 +1,60 @@
+# Walk distance on the street network, down to each address
+
+## Depends On
+- [avoid-places.md](./avoid-places.md) — the avoid distances and the hex cell order
+- [zillow-links.md](./zillow-links.md) — the Zillow links in the detail panel
+
+## Decisions (from your answers)
+- Amenities use walk distance only. Straight-line distance for amenities goes away, with no toggle.
+- A hex gets the median walk distance of its addresses.
+- Address search is in scope.
+- Avoid places stay straight-line (center or point to the edge of the shape), as now.
+- The address view includes avoid places and Zillow links.
+
+## Facts from the data (release 2026-12-16.0, Bay Area box)
+- Addresses: 3.98M rows, 3.17M distinct addresses (782k rows are units), 3.51M distinct points, 121k street + city names.
+- Network: 1.9M connectors and about 1.2M walkable segments. Motorway (10k) and rail are not walkable. Each segment lists its connectors with a position `at` (0–1).
+
+## Pipeline (scripts/)
+1. `build_network.py`: split the walkable segments at their connectors into an undirected graph, with lengths in meters. Drop motorways and segments with foot access denied. Keep the largest connected component.
+2. Snap each amenity place to its nearest node. Run one multi-source Dijkstra for each amenity type, with a 1500 m limit (`scipy.sparse.csgraph`).
+3. Snap each address to its nearest node. Walk distance = snap distance + node distance, in 10 m steps.
+4. Hexes: the median of the address walk distances for each amenity. A hex with no addresses uses its snapped center. Same file format and cell order. Then run `build_avoid.py` again, because the avoid files follow the hex cell order.
+5. Address avoid distances: reuse the shape search in `scripts/avoid.py` (STRtree, 50 m steps) for each address point.
+6. Address chunks by H3 resolution-6 parent (about 36 km²). Each address is a 4-byte offset position, 8 walk bytes and the avoid bytes (one for each avoid type). The text (number, street, unit, city) goes in a JSON list for each chunk.
+7. Street index: one small file with the 121k street + city names and the chunks that each name uses.
+
+## App (web/src)
+- Address dots at zoom 15 and closer, loaded by chunk for the visible area, in the same colors and with the same avoid rule as the hexes.
+- A click on a dot shows the address, the walk distance to the nearest place of each selected amenity, and the straight-line distance to each selected avoid type. The avoid site names come from the containing resolution-10 hex, so the address files stay small.
+- Zillow: "this address" links to the Zillow search for the address. The hex links ("For rent" and "For sale" near this hexagon) stay. Only `zillow.ts` knows the Zillow URL format.
+- Search box: type an address, and the app suggests matches from the street index. The app loads one chunk, flies to the address and selects it.
+- Summary: "N addresses have all of these". The pipeline stores an address count for each hex, so the count is approximate at the edge of the radius.
+- Text: the footnote and README say "walk distance on the Overture street network".
+
+## Steps (each one verified and committed)
+- [x] 1. Spike: graph for SF only. Check the walk distances for 3 known addresses by hand. Measure the build time and memory.
+  - Result: 64,706 segments, 254k nodes (a node every 25 m), 234k addresses. Query 5.5 s, graph 2.4 s, all snaps and 4 Dijkstra runs 0.7 s. Peak memory 2.4 GB, mostly DuckDB.
+  - Address snap distance: median 19 m, 95th percentile 30 m. No address has a walk distance shorter than its straight-line distance.
+  - Walk ÷ straight line, median: grocery 1.44, coffee 1.45, park 1.50, rail 1.33.
+  - Too far (more than 1500 m): grocery 1.7 %, coffee 0.7 %, park 0.1 %, rail 22.5 % (the Richmond and the Sunset have no rail station in the data).
+  - 3000 24th St: grocery 70 m (63 m straight), park 219 m (156 m), BART 24th St 653 m (608 m). 500 Divisadero St: park 174 m (106 m), grocery 106 m (67 m).
+  - Change: the graph has a node every 25 m along each street, and points snap to the nearest node. This is simpler than a snap to an edge position, and the error is at most 12.5 m.
+- [ ] 2. Full graph and node distances, with pytest tests on a small fixture graph (split, snap, Dijkstra, limit).
+- [ ] 3. Hex files with walk distances, then `build_avoid.py` again. The app works unchanged.
+- [ ] 4. Address chunks and the street index, with a format test that Python and TypeScript agree on.
+- [ ] 5. Address dots and the address detail panel, with avoid distances and Zillow links.
+- [ ] 6. Address search.
+- [ ] 7. Summary in addresses, README, deploy.
+
+## Risks
+- Gaps in the network data give "too far" for some addresses. The spike measures how often this happens.
+- Data size: about 3.2M × 22 bytes, plus the text. Each chunk must stay under about 1 MB gzip. The spike checks the sizes.
+- A big park is one point, so the walk ends at that point, not at the park edge.
+
+## Coordination
+- The Zillow session edits `panel.ts`, `styles.css`, `zillow.ts` and the docs now. Steps 1–4 do not touch those files. Steps 5–7 wait for its commit.
+- `7734fbd` (avoid places) is on main and not pushed. My next push includes it, so I will push only when you ask.
+
+## Status
+In progress

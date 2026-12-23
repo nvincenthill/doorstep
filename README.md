@@ -1,6 +1,6 @@
 # Doorstep — SF Bay Area
 
-[![Deploy](https://github.com/nvincenthill/doorstep/actions/workflows/deploy.yml/badge.svg)](https://github.com/nvincenthill/doorstep/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Deploy](https://github.com/nvincenthill/doorstep/actions/workflows/deploy.yml/badge.svg)](https://github.com/nvincenthill/doorstep/actions/workflows/deploy.yml)
 
 **Find where you can live in the SF Bay Area with your everyday places within a walk.** Pick the places that you want near home from 19 types, such as a grocery store, a gym, a coffee shop and a park. Set how far you will walk, for all of them or for each one. The map shows every part of the Bay Area that matches, down to the street address.
 
@@ -196,4 +196,4 @@ Issues and pull requests are welcome.
 - **Zillow:** the links open zillow.com. This project is not affiliated with Zillow.
 
 ## License
-No license is chosen yet. Until a `LICENSE` file is added, the default copyright rules apply to the code. The data keeps the licenses of its sources (see above).
+The code is under the [MIT License](LICENSE). The data keeps the licenses of its sources (see "Data and attribution").

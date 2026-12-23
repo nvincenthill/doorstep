@@ -4,6 +4,7 @@ import type { AddressChunk } from './address-binary'
 import { AMENITIES, type Amenity } from './amenities'
 import type { AvoidType } from './avoid'
 import { nearestAvoidSite, type AvoidSite, type AvoidTable } from './avoid-binary'
+import type { CommuteSpot } from './commute-engine'
 import { findCellIndex, walkDistanceAt, type DistanceColumns, type HexTable } from './hex-binary'
 import { hexCenter } from './hex-features'
 import { findNearest, type NearestPlace, type PlacesByAmenity } from './nearest'
@@ -74,6 +75,14 @@ export function findRow(cell: string, grids: ReadonlyArray<HexGrid>): GridRow | 
 export function addressAvoidRow(position: LonLat, detailGrid: HexGrid): GridRow | undefined {
   const cell = latLngToCell(position.lat, position.lon, detailGrid.hexes.resolution)
   return findRow(cell, [detailGrid])
+}
+
+// The commute has one value for each hexagon, so an address takes the value of
+// its 66 m hexagon.
+export function commuteSpot(detail: Detail, detailGrid: HexGrid, overviewGrid: HexGrid): CommuteSpot | null {
+  const row = detail.kind === 'hex' ? findRow(detail.cell, [detailGrid, overviewGrid]) : addressAvoidRow(detail.position, detailGrid)
+  if (row === undefined) return null
+  return { grid: row.grid === detailGrid ? 'detail' : 'overview', index: row.index }
 }
 
 function describeAvoid(row: GridRow | undefined, selection: Selection): ReadonlyArray<AvoidDetail> {

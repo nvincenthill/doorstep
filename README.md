@@ -13,11 +13,12 @@ Overture Maps is a good fit for this. Its `places` theme has consistent categori
 1. Select amenities in "I want to live near" (grocery, gym, coffee and park are selected by default).
 2. Move the radius slider (200–1500 m). The panel shows the walk time.
 3. Select places in "I do not want to live near" (airport, power plant, freeway, rail track, industrial area, landfill or quarry, school, bar or nightclub). Then set the minimum distance (200 m to 5 km). The map removes the hexagons that are too close.
-4. Full-match hexagons have everything. Light blue hexagons have some of it. The summary gives the total area that matches and about how many addresses are in it.
-5. Click a hexagon to see the walk distance to each type, with the name of the nearest place.
-6. Zoom in to street level (zoom 15). Each address is a dot in the same colors. Click a dot for the walk distances of that address.
-7. Or type an address in "Find an address". The map flies to it and selects it. If the number does not exist, the app shows the nearest number on that street.
-8. Click "This address", "For rent" or "For sale" to open Zillow in a new tab. The rent and sale links use a rectangle around the hexagon, so the area is a little larger than the hexagon.
+4. Type a work address under "Commute". Choose walk, drive or transit, and set the longest commute (10 to 90 min). The map removes the hexagons with a longer commute.
+5. Full-match hexagons have everything. Light blue hexagons have some of it. The summary gives the total area that matches and about how many addresses are in it.
+6. Click a hexagon to see the walk distance to each type, with the name of the nearest place. With a work address, the details also show the commute and its parts, for example a walk, a wait, a BART ride and a walk.
+7. Zoom in to street level (zoom 15). Each address is a dot in the same colors. Click a dot for the walk distances of that address.
+8. Or type an address in "Find an address". The map flies to it and selects it. If the number does not exist, the app shows the nearest number on that street.
+9. Click "This address", "For rent" or "For sale" to open Zillow in a new tab. The rent and sale links use a rectangle around the hexagon, so the area is a little larger than the hexagon.
 
 ## How it works
 ```
@@ -26,6 +27,7 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
                                                                ──► web/public/data/addresses/       (3.2M addresses, 798 chunks)
                                                                ──► web/public/data/hexes-r9.bin.gz  (92k 175 m hexes)
                          ──DuckDB──► scripts/build_avoid.py    ──► web/public/data/avoid*.bin.gz    (distances to places to avoid)
+   segments + 8 GTFS feeds ─────► scripts/build_commute.py  ──► web/public/data/commute*        (street graph + average transit)
                                                                          │
                                        static site (Vite + MapLibre) ◄───┘
 ```
@@ -36,6 +38,8 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
 - **Two grids.** The main grid is H3 resolution 10 (edge of about 66 m, 382k hexagons). When you zoom out, the map draws resolution 9 (about 175 m, 92k hexagons). At that zoom a 66 m hexagon is only a few pixels wide, and 382k polygons would need about 950 MB of browser memory. From zoom 13, the map draws 66 m hexagons for the visible area only. The summary always uses the 66 m data.
 - **Compact data.** Each hexagon is 16 bytes: an 8-byte H3 id and one byte for each amenity, in 10 m steps. The file is gzipped by the pipeline, because GitHub Pages does not compress binary files. The amenity data is 2.9 MB gzip in total, and the avoid data adds 2.2 MB.
 - **Distance to the edge, not to a point.** A large airport is not a point. For the places to avoid, the pipeline measures to the edge of the shape in the Overture `base` and `transportation` themes. Schools and bars are points. The browser does not have the shapes, so each hexagon also stores the name of the nearest site.
+- **The commute needs no server.** The first work address loads a street graph (422k nodes) and the average transit network of eight agencies (18k line stops), 4.4 MB gzip in total. A web worker runs one shortest-path search from work backward, which gives the time from every hexagon. A new address or mode takes less than one second, and the commute slider is only a color update.
+- **Average transit, not a trip plan.** Each line stop has an average wait (half of the time between vehicles from 7:00 to 9:00, at most 15 min) and an average ride to the next stop. The browser needs no timetable.
 - **The GPU does the coloring.** The fill color is one MapLibre `match` expression over the hex properties. A change to a toggle or to the slider is one `setPaintProperty` call.
 - **No backend and no keys.** The basemap is OpenFreeMap. The site runs on GitHub Pages for free.
 
@@ -47,6 +51,9 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
   - Trader Joe's and Whole Foods are mostly tagged `specialty_foods_store`. Because of this, grocery stores also use a brand allowlist inside the food store category.
   - Overture tags freight railroads and rail yards as `train_station`, so the pipeline removes them by name. Overture has no bus stops, so "transit" means rail stations only (BART, Caltrain, Muni Metro, VTA, ACE, Capitol Corridor).
 - **What counts as a place to avoid is also a judgment call.** It is in `scripts/avoid.py`. Most mapped power plants are solar panels, so solar, battery, wind and hydro plants do not count. Freeway ramps, tunnels, heliports and former landfills do not count. Homeless shelters and similar services are not an option, because that filter targets a group of people.
+- **Commute times are averages.** Transit is within 14 % of a trip planner (median of eight trips, range 1 to 40 %). A line with few vehicles has the largest error. Drive times are within 3 minutes of OSRM for six trips, but both have no traffic, so a rush-hour drive takes longer. The walk uses streets for cars only, so it misses footpaths.
+- **Transit schedules expire.** The feeds are from December 2026. Run `build_commute.py` again after a large service change.
+- **The work address stays in the browser.** It is not in the URL or in storage.
 - **Distance is not noise.** The app does not know flight paths, wind or sound walls.
 - **Data quality filter:** the pipeline drops places with confidence below 0.5 and places that are permanently closed. Some noise remains (a few places are in the wrong category).
 - **"Where can I live" means "where there are buildings".** Hexagons with no buildings (water, open space) are removed. The data has no rent, no zoning and no info about which buildings are homes.
@@ -66,6 +73,7 @@ cd scripts
 ../.venv/bin/python extract_places.py
 ../.venv/bin/python build_hexes.py
 ../.venv/bin/python build_avoid.py   # reads the output of the two scripts before it
+../.venv/bin/python build_commute.py # reads the hexagons, and keeps the schedule files in build/gtfs
 ../.venv/bin/pytest -q
 cd ..
 
@@ -77,6 +85,9 @@ pnpm test && pnpm lint && pnpm typecheck
 ```
 
 The Overture release is pinned in `scripts/overture.py` (`2026-12-16.0`), so two runs give the same data.
+
+## Transit data
+The schedules come from BART, SFMTA (Muni), AC Transit, VTA, Caltrain, SamTrans, Golden Gate Transit and San Francisco Bay Ferry. The AC Transit and SamTrans files come from the Mobility Database. The repo has only averages that the pipeline makes from the schedules, not the schedule files. The agencies do not endorse this app and do not guarantee the data.
 
 ## Deploy
 The workflow `.github/workflows/deploy.yml` lints, tests, builds and deploys `web/dist` to GitHub Pages on each push to `main`. In the repo settings, set **Pages → Source** to **GitHub Actions**.

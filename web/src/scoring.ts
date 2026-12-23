@@ -11,6 +11,12 @@ export interface Selection {
   readonly radius: number
   readonly avoid: ReadonlyArray<AvoidType>
   readonly avoidRadius: number
+  // Null without a work address, or when the commute times are not ready.
+  readonly maxCommute: number | null
+}
+
+export function hasFilter(selection: Selection): boolean {
+  return selection.amenities.length + selection.avoid.length > 0 || selection.maxCommute !== null
 }
 
 export interface MatchCounts {
@@ -76,19 +82,30 @@ function clearRejected(met: Uint8Array, avoidTable: AvoidTable, selection: Selec
   }, met)
 }
 
+function clearLongCommutes(met: Uint8Array, commute: Uint8Array | null, maxCommute: number | null): Uint8Array {
+  if (commute === null || maxCommute === null) return met
+  return met.map((count, index) => ((commute[index] ?? Infinity) <= maxCommute ? count : 0))
+}
+
 interface Scores {
   readonly met: Uint8Array
   readonly total: number
 }
 
-function scoreHexes(table: HexTable, avoidTable: AvoidTable, selection: Selection): Scores | null {
+function scoreHexes(
+  table: HexTable,
+  avoidTable: AvoidTable,
+  selection: Selection,
+  commute: Uint8Array | null,
+): Scores | null {
   const amenityCount = selection.amenities.length
-  if (amenityCount === 0 && selection.avoid.length === 0) return null
-  // With only avoid types selected, each hexagon that passes is a full match.
+  if (!hasFilter(selection)) return null
+  // With no amenity selected, each hexagon that passes is a full match.
   const total = Math.max(1, amenityCount)
   const scores =
     amenityCount === 0 ? new Uint8Array(table.count).fill(1) : metCounts(table, thresholds(table, selection))
-  return { met: clearRejected(scores, avoidTable, selection), total }
+  const farEnough = clearRejected(scores, avoidTable, selection)
+  return { met: clearLongCommutes(farEnough, commute, selection.maxCommute), total }
 }
 
 function countScores(scores: Scores | null): MatchCounts {
@@ -98,8 +115,13 @@ function countScores(scores: Scores | null): MatchCounts {
   return { all, some }
 }
 
-export function countMatches(table: HexTable, avoidTable: AvoidTable, selection: Selection): MatchCounts {
-  return countScores(scoreHexes(table, avoidTable, selection))
+export function countMatches(
+  table: HexTable,
+  avoidTable: AvoidTable,
+  selection: Selection,
+  commute: Uint8Array | null = null,
+): MatchCounts {
+  return countScores(scoreHexes(table, avoidTable, selection, commute))
 }
 
 export interface Summary {
@@ -114,8 +136,9 @@ export function summarize(
   avoidTable: AvoidTable,
   selection: Selection,
   addressCounts: Uint16Array,
+  commute: Uint8Array | null,
 ): Summary {
-  const scores = scoreHexes(table, avoidTable, selection)
+  const scores = scoreHexes(table, avoidTable, selection, commute)
   const addresses =
     scores === null
       ? 0
@@ -164,13 +187,14 @@ function amenityColorExpression(selection: Selection): ExpressionSpecification |
 // The GPU scores every hex from this expression, so a change of filter needs
 // one style update and no loop over the features in JavaScript.
 export function fillColorExpression(selection: Selection): ExpressionSpecification | string {
-  if (selection.avoid.length === 0) {
-    return selection.amenities.length === 0 ? NO_MATCH_COLOR : amenityColorExpression(selection)
-  }
+  if (!hasFilter(selection)) return NO_MATCH_COLOR
   const tooClose = selection.avoid.map((type): ExpressionSpecification => [
     '<',
     ['get', avoidKey(type)],
     selection.avoidRadius,
   ])
-  return ['case', ['any', ...tooClose], NO_MATCH_COLOR, amenityColorExpression(selection)]
+  const rejected: ReadonlyArray<ExpressionSpecification> =
+    selection.maxCommute === null ? tooClose : [...tooClose, ['>', ['get', 'commute'], selection.maxCommute]]
+  if (rejected.length === 0) return amenityColorExpression(selection)
+  return ['case', ['any', ...rejected], NO_MATCH_COLOR, amenityColorExpression(selection)]
 }

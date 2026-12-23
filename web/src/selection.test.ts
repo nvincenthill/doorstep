@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Selection } from './scoring'
 import { selectAmenity, selectAvoidType } from './selection'
 
-const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000 }
+const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000, maxCommute: null }
 
 describe('selectAmenity', () => {
   it('toggles the amenity and keeps the other avoid types', () => {

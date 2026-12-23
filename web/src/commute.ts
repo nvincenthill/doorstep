@@ -9,6 +9,12 @@ export const COMMUTE_MODE_LABELS: Readonly<Record<CommuteMode, string>> = {
   transit: 'Transit',
 }
 
+export const COMMUTE_MODE_HINTS: Readonly<Record<CommuteMode, string>> = {
+  walk: 'Home to work',
+  drive: 'Average, without traffic',
+  transit: 'Average weekday',
+}
+
 // The largest value of the slider. A longer commute is "too long".
 export const MAX_COMMUTE_MINUTES = 90
 export const TOO_LONG_MINUTES = MAX_COMMUTE_MINUTES + 1
@@ -30,6 +36,16 @@ export interface CommuteLeg {
 export interface CommuteTimes {
   readonly overview: Uint8Array
   readonly detail: Uint8Array
+}
+
+// The commute of the selected hexagon or address, for the details.
+export interface CommuteDetail {
+  readonly mode: CommuteMode
+  readonly workLabel: string
+  readonly maxMinutes: number
+  readonly minutes: number
+  // Empty when there is no route in 90 minutes, or before the worker answers.
+  readonly legs: ReadonlyArray<CommuteLeg>
 }
 
 export type CommuteGridName = keyof CommuteTimes

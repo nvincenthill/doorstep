@@ -2,7 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './styles.css'
 
 import { getHexagonAreaAvg } from 'h3-js'
-import type { Map as MapLibreMap, Popup } from 'maplibre-gl'
+import type { Map as MapLibreMap, Marker, Popup } from 'maplibre-gl'
 
 import {
   addressLabel,
@@ -12,37 +12,54 @@ import {
   type AddressChunkInfo,
   type AddressIndex,
 } from './address-binary'
+import { startAddressBox, type AddressSource, type FoundAddress } from './address-box'
 import { addressFeatureCollection } from './address-features'
 import { chunksInBounds, createChunkCache, type ChunkCache, type LoadedChunk } from './address-loader'
-import { findAddressIndex, parseStreetIndex, suggestAddresses, type StreetEntry, type Suggestion } from './address-search'
+import { parseStreetIndex, type StreetEntry } from './address-search'
 import { AMENITIES, AMENITY_LABELS, DEFAULT_AMENITIES } from './amenities'
 import { amenityIcon } from './amenity-icon'
 import { AVOID_LABELS, AVOID_TYPES } from './avoid'
 import { decodeAvoidTable, parseAvoidMeta } from './avoid-binary'
+import {
+  COMMUTE_MODE_HINTS,
+  COMMUTE_MODE_LABELS,
+  COMMUTE_MODES,
+  TOO_LONG_MINUTES,
+  type CommuteDetail,
+  type CommuteLeg,
+  type CommuteMode,
+  type CommuteTimes,
+  type Workplace,
+} from './commute'
+import { createCommuteClient, startCommuteWorker } from './commute-client'
+import type { CommuteSpot } from './commute-engine'
 import { fetchBytes, fetchJson, parsePlacesFile } from './data'
 import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, searchOffset, showDetailPopup } from './detail-popup'
 import { element, requireElement } from './dom'
-import { walkMinutes } from './geo'
+import { formatDistance, walkMinutes } from './geo'
 import { decodeAddressCounts, decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
-import { describeAddress, describeHex, type Detail, type HexGrid } from './hex-detail'
+import { commuteSpot, describeAddress, describeHex, type Detail, type HexGrid } from './hex-detail'
 import { allIndexes, hexFeatureCollection } from './hex-features'
 import { computeCenters, indexesInBounds, padBounds, shouldReloadDetail, type Bounds, type HexCenters } from './hex-viewport'
 import {
   addHexLayers,
   ADDRESS_ZOOM,
   createMap,
+  createWorkMarker,
   DETAIL_ZOOM,
   flyToPosition,
   onMapClick,
   setAddresses,
   setDetailHexes,
   setMatchColor,
+  setOverviewHexes,
   setSelectedAddress,
   setSelectedCell,
+  setWorkMarker,
   viewBounds,
 } from './map'
 import { groupPlacesByAmenity, type PlacesByAmenity } from './nearest'
-import { createChips, renderDetail, renderRadius, renderSummary, syncChips } from './panel'
+import { createChips, renderDetail, renderSlider, renderSummary, syncChips } from './panel'
 import { fillColorExpression, summarize, type Selection } from './scoring'
 import { selectAmenity, selectAvoidType } from './selection'
 
@@ -50,8 +67,24 @@ type Selected =
   | { readonly kind: 'hex'; readonly cell: string }
   | { readonly kind: 'address'; readonly chunk: string; readonly index: number }
 
+interface CommuteState {
+  readonly workplace: Workplace | null
+  readonly mode: CommuteMode
+  readonly maxMinutes: number
+  // Null without a work address, or before the first result.
+  readonly times: CommuteTimes | null
+  readonly message: string
+}
+
+interface SelectedLegs {
+  readonly spot: CommuteSpot
+  readonly legs: ReadonlyArray<CommuteLeg>
+}
+
 interface AppState {
   readonly selection: Selection
+  readonly commute: CommuteState
+  readonly selectedLegs: SelectedLegs | null
   readonly selected: Selected | null
 }
 
@@ -67,6 +100,7 @@ interface AppData {
 interface AppContext extends AppData {
   readonly map: MapLibreMap
   readonly detailPopup: Popup
+  readonly workMarker: Marker
   readonly hexAreaKm2: number
   readonly addressChunks: ChunkCache
 }
@@ -80,7 +114,8 @@ const MAX_DETAIL_HEXES = 60_000
 const ADDRESS_PREFETCH_ZOOM = ADDRESS_ZOOM - 0.5
 // About 12 chunks of a dense city, or 100 MB of decoded addresses at most.
 const MAX_CACHED_CHUNKS = 12
-const MAX_SUGGESTIONS = 8
+
+const DEFAULT_COMMUTE_MODE: CommuteMode = 'transit'
 
 const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 
@@ -104,10 +139,25 @@ const ui = {
   detail: requireElement('detail', HTMLElement),
   release: requireElement('release', HTMLSpanElement),
   status: requireElement('status', HTMLDivElement),
-  searchForm: requireElement('search-form', HTMLFormElement),
-  search: requireElement('address-search', HTMLInputElement),
-  suggestions: requireElement('address-suggestions', HTMLDataListElement),
-  searchStatus: requireElement('search-status', HTMLParagraphElement),
+  search: {
+    form: requireElement('search-form', HTMLFormElement),
+    input: requireElement('address-search', HTMLInputElement),
+    suggestions: requireElement('address-suggestions', HTMLDataListElement),
+    status: requireElement('search-status', HTMLParagraphElement),
+  },
+  work: {
+    form: requireElement('work-form', HTMLFormElement),
+    input: requireElement('work-address', HTMLInputElement),
+    suggestions: requireElement('work-suggestions', HTMLDataListElement),
+    status: requireElement('work-status', HTMLParagraphElement),
+  },
+  commuteState: requireElement('commute-state', HTMLSpanElement),
+  commuteOptions: requireElement('commute-options', HTMLDivElement),
+  commuteModes: requireElement('commute-modes', HTMLDivElement),
+  commuteMax: requireElement('commute-max', HTMLInputElement),
+  commuteMaxValue: requireElement('commute-max-value', HTMLOutputElement),
+  commuteHint: requireElement('commute-hint', HTMLSpanElement),
+  commuteStatus: requireElement('commute-status', HTMLParagraphElement),
 }
 
 function placeDetail(context: AppContext, detail: Detail | null): void {
@@ -142,6 +192,40 @@ function describeSelected(context: AppContext, selected: Selected | null, select
   return describeAddress(loaded.chunk, selected.index, label, context.detail, selection, context.placesByAmenity)
 }
 
+function selectedSpot(context: AppContext, detail: Detail | null): CommuteSpot | null {
+  return detail === null ? null : commuteSpot(detail, context.detail, context.overview)
+}
+
+function isSameSpot(a: CommuteSpot, b: CommuteSpot): boolean {
+  return a.grid === b.grid && a.index === b.index
+}
+
+function describeCommute(state: AppState, spot: CommuteSpot | null): CommuteDetail | null {
+  const { workplace, mode, maxMinutes, times } = state.commute
+  if (workplace === null || times === null || spot === null) return null
+  const known = state.selectedLegs
+  return {
+    mode,
+    workLabel: workplace.label,
+    maxMinutes,
+    minutes: times[spot.grid][spot.index] ?? TOO_LONG_MINUTES,
+    legs: known !== null && isSameSpot(known.spot, spot) ? known.legs : [],
+  }
+}
+
+function formatMinutes(minutes: number): string {
+  return `${minutes} min`
+}
+
+function renderCommute(commute: CommuteState): void {
+  ui.commuteState.textContent = commute.workplace === null ? 'Optional' : ''
+  ui.commuteOptions.hidden = commute.workplace === null
+  renderSlider(ui.commuteMax, ui.commuteMaxValue, commute.maxMinutes, formatMinutes)
+  ui.commuteHint.textContent = COMMUTE_MODE_HINTS[commute.mode]
+  ui.commuteStatus.textContent = commute.message
+  ui.commuteStatus.hidden = commute.message === ''
+}
+
 function render(context: AppContext, state: AppState, update: (next: AppState) => void): void {
   const { selection, selected } = state
   setMatchColor(context.map, fillColorExpression(selection))
@@ -152,13 +236,40 @@ function render(context: AppContext, state: AppState, update: (next: AppState) =
   syncChips(ui.avoidChips, ui.avoidCount, selection.avoid)
   ui.radiusGroup.hidden = selection.amenities.length === 0
   ui.avoidRadiusGroup.hidden = selection.avoid.length === 0
-  renderRadius(ui.radius, ui.radiusValue, selection.radius)
-  renderRadius(ui.avoidRadius, ui.avoidRadiusValue, selection.avoidRadius)
+  renderSlider(ui.radius, ui.radiusValue, selection.radius, formatDistance)
+  renderSlider(ui.avoidRadius, ui.avoidRadiusValue, selection.avoidRadius, formatDistance)
+  renderCommute(state.commute)
   ui.walkHint.textContent = `About ${walkMinutes(selection.radius)} min`
-  const { counts, addresses } = summarize(context.detail.hexes, context.detail.avoid, selection, context.addressCounts)
+  const { counts, addresses } = summarize(
+    context.detail.hexes,
+    context.detail.avoid,
+    selection,
+    context.addressCounts,
+    state.commute.times?.detail ?? null,
+  )
   renderSummary(ui.summaryHeadline, ui.summaryDetail, ui.legend, counts, selection, context.hexAreaKm2, addresses)
-  renderDetail(ui.detail, detail, selection, () => update({ ...state, selected: null }))
+  const commute = describeCommute(state, selectedSpot(context, detail))
+  renderDetail(ui.detail, detail, selection, commute, () => update({ ...state, selected: null }))
   placeDetail(context, detail)
+}
+
+function createModeSwitch(onSelect: (mode: CommuteMode) => void): void {
+  const options = COMMUTE_MODES.map((mode) => {
+    const input = element('input', { attributes: { type: 'radio', name: 'commute-mode', value: mode } })
+    input.checked = mode === DEFAULT_COMMUTE_MODE
+    input.addEventListener('change', () => onSelect(mode))
+    return element('label', {}, [input, document.createTextNode(COMMUTE_MODE_LABELS[mode])])
+  })
+  ui.commuteModes.replaceChildren(...options)
+}
+
+// The street index is 0.8 MB, so load it only when the person starts a search.
+function createStreetLoader(): () => Promise<ReadonlyArray<StreetEntry>> {
+  const streets: { request: Promise<ReadonlyArray<StreetEntry>> | null } = { request: null }
+  return () => {
+    streets.request ??= fetchJson(`${import.meta.env.BASE_URL}data/addresses/streets.json`).then(parseStreetIndex)
+    return streets.request
+  }
 }
 
 function startApp(context: AppContext, initial: AppState): void {
@@ -166,7 +277,8 @@ function startApp(context: AppContext, initial: AppState): void {
   let state = initial
   let frame = 0
   const update = (next: AppState, afterRender?: () => void): void => {
-    state = next
+    const maxCommute = next.commute.times === null ? null : next.commute.maxMinutes
+    state = { ...next, selection: { ...next.selection, maxCommute } }
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => {
       render(context, state, update)
@@ -189,12 +301,65 @@ function startApp(context: AppContext, initial: AppState): void {
   ui.radius.addEventListener('input', () =>
     update({ ...state, selection: { ...state.selection, radius: Number(ui.radius.value) } }),
   )
-  const select = (selected: Selected | null): void => update({ ...state, selected }, () => revealDetail(context))
+  const addressSource: AddressSource = {
+    index: context.addressIndex,
+    chunks: context.addressChunks,
+    loadStreets: createStreetLoader(),
+  }
+  const reloadDetail = startDetailLoading(context, () => state.commute.times)
+  const reloadAddresses = startAddressLoading(context, () => state.commute.times)
+  const updateCommute = (change: Partial<CommuteState>): void =>
+    update({ ...state, commute: { ...state.commute, ...change } })
+  const client = createCommuteClient(startCommuteWorker, new URL('data/', document.baseURI).href, {
+    onTimes: (times) => {
+      const commute = { ...state.commute, times, message: '' }
+      update({ ...state, commute, selectedLegs: null }, askForLegs)
+      const { hexes, avoid } = context.overview
+      setOverviewHexes(context.map, hexFeatureCollection(hexes, avoid, allIndexes(hexes), times.overview))
+      reloadDetail()
+      reloadAddresses()
+    },
+    onLegs: (spot, legs) => update({ ...state, selectedLegs: { spot, legs } }),
+    // Old times can belong to a different address or mode, so remove them.
+    onError: (message) => updateCommute({ times: null, message: `Could not find the commute times. ${message}` }),
+  })
+  const askForLegs = (): void => {
+    const spot = selectedSpot(context, describeSelected(context, state.selected, state.selection))
+    if (spot !== null && state.commute.times !== null) client.findLegs(spot)
+  }
+  const search = (workplace: Workplace, mode: CommuteMode): void => {
+    updateCommute({ workplace, mode, message: 'Finding the commute times…' })
+    client.findTimes(workplace, mode)
+  }
+  startAddressBox(ui.work, addressSource, ({ label, position }) => {
+    ui.work.input.value = label
+    const workplace = { label, ...position }
+    setWorkMarker(context.map, context.workMarker, workplace)
+    search(workplace, state.commute.mode)
+  })
+  ui.work.input.addEventListener('input', () => {
+    if (ui.work.input.value !== '' || state.commute.workplace === null) return
+    client.cancel()
+    setWorkMarker(context.map, context.workMarker, null)
+    updateCommute({ workplace: null, times: null, message: '' })
+  })
+  createModeSwitch((mode) => {
+    if (state.commute.workplace !== null) search(state.commute.workplace, mode)
+  })
+  ui.commuteMax.addEventListener('input', () => updateCommute({ maxMinutes: Number(ui.commuteMax.value) }))
+  const select = (selected: Selected | null): void =>
+    update({ ...state, selected }, () => {
+      revealDetail(context)
+      askForLegs()
+    })
   onMapClick(context.map, {
     onAddress: (chunk, index) => select({ kind: 'address', chunk, index }),
     onHex: (cell) => select(cell === null ? null : { kind: 'hex', cell }),
   })
-  startAddressSearch(context, (chunk, index) => select({ kind: 'address', chunk, index }))
+  startAddressBox(ui.search, addressSource, ({ chunk, index, position }: FoundAddress) => {
+    flyToPosition(context.map, position, searchOffset(ui.panel.getBoundingClientRect()))
+    select({ kind: 'address', chunk, index })
+  })
   popupLayout.addEventListener('change', () => update(state))
   context.map.on('resize', () => {
     if (context.detailPopup.isOpen()) panPopupIntoView(context.map, context.detailPopup)
@@ -202,7 +367,8 @@ function startApp(context: AppContext, initial: AppState): void {
   render(context, state, update)
 }
 
-function startDetailLoading(context: AppContext): void {
+// Returns a function that builds the features again, for new commute times.
+function startDetailLoading(context: AppContext, commuteTimes: () => CommuteTimes | null): () => void {
   // The area that the detail source covers now, or null before the first load.
   let loaded: Bounds | null = null
   const refresh = (): void => {
@@ -211,14 +377,19 @@ function startDetailLoading(context: AppContext): void {
     const area = padBounds(view, DETAIL_VIEW_PADDING)
     const indexes = indexesInBounds(context.detailCenters, area)
     if (indexes.length > MAX_DETAIL_HEXES) return
-    setDetailHexes(context.map, hexFeatureCollection(context.detail.hexes, context.detail.avoid, indexes))
+    const { hexes, avoid } = context.detail
+    setDetailHexes(context.map, hexFeatureCollection(hexes, avoid, indexes, commuteTimes()?.detail))
     loaded = area
   }
   context.map.on('moveend', refresh)
   refresh()
+  return () => {
+    loaded = null
+    refresh()
+  }
 }
 
-function startAddressLoading(context: AppContext): void {
+function startAddressLoading(context: AppContext, commuteTimes: () => CommuteTimes | null): () => void {
   // Each move starts a new request. Only the newest one may draw its dots.
   let latest = 0
   const refresh = (): void => {
@@ -231,7 +402,7 @@ function startAddressLoading(context: AppContext): void {
       .then((loaded) => {
         if (request !== latest) return
         const chunks = loaded.map(({ chunk }) => chunk)
-        setAddresses(context.map, addressFeatureCollection(chunks, area, context.detail))
+        setAddresses(context.map, addressFeatureCollection(chunks, area, context.detail, commuteTimes()?.detail))
       })
       .catch((error: unknown) => {
         ui.status.textContent = `Could not load the addresses. ${error instanceof Error ? error.message : ''}`
@@ -241,79 +412,7 @@ function startAddressLoading(context: AppContext): void {
   }
   context.map.on('moveend', refresh)
   refresh()
-}
-
-function showSearchStatus(text: string): void {
-  ui.searchStatus.textContent = text
-  ui.searchStatus.hidden = text === ''
-}
-
-interface Found {
-  readonly loaded: LoadedChunk
-  readonly index: number
-}
-
-// A long street crosses chunks. Take the chunk with the exact number, or else
-// the first one with the street.
-async function findSuggestion(context: AppContext, suggestion: Suggestion): Promise<Found | null> {
-  const infos = suggestion.street.chunks.flatMap((position) => context.addressIndex.chunks[position] ?? [])
-  const loaded = await Promise.all(infos.map((info) => context.addressChunks.load(info)))
-  const found = loaded.flatMap((chunk) => {
-    const index = findAddressIndex(chunk.text, suggestion.street, suggestion.number)
-    return index === null ? [] : [{ loaded: chunk, index }]
-  })
-  const exact = found.find(({ loaded: chunk, index }) => chunk.text.number[index]?.toUpperCase() === suggestion.number)
-  return exact ?? found[0] ?? null
-}
-
-function startAddressSearch(context: AppContext, onFound: (chunk: string, index: number) => void): void {
-  // The street index is 0.8 MB, so load it only when the person starts a search.
-  const streets: { request: Promise<ReadonlyArray<StreetEntry>> | null } = { request: null }
-  const loadStreets = (): Promise<ReadonlyArray<StreetEntry>> => {
-    streets.request ??= fetchJson(`${import.meta.env.BASE_URL}data/addresses/streets.json`).then(parseStreetIndex)
-    return streets.request
-  }
-  const search = async (): Promise<void> => {
-    const [suggestion] = suggestAddresses(await loadStreets(), ui.search.value, 1)
-    if (suggestion === undefined) {
-      showSearchStatus('No street matches. Try the street name and the city.')
-      return
-    }
-    const found = await findSuggestion(context, suggestion)
-    if (found === null) {
-      showSearchStatus(`No address found on ${suggestion.street.name}.`)
-      return
-    }
-    const { loaded, index } = found
-    const label = addressLabel(loaded.text, index)
-    const exact = suggestion.number === null || loaded.text.number[index]?.toUpperCase() === suggestion.number
-    showSearchStatus(exact ? '' : `No ${suggestion.number ?? ''} on ${suggestion.street.name}. This is ${label}.`)
-    const position = { lon: loaded.chunk.lon[index] ?? 0, lat: loaded.chunk.lat[index] ?? 0 }
-    flyToPosition(context.map, position, searchOffset(ui.panel.getBoundingClientRect()))
-    onFound(loaded.chunk.cell, index)
-  }
-  const fail = (error: unknown): void => {
-    showSearchStatus(`The search failed. ${error instanceof Error ? error.message : ''}`)
-  }
-  ui.search.addEventListener('focus', () => void loadStreets().catch(fail), { once: true })
-  ui.search.addEventListener('input', (event) => {
-    showSearchStatus('')
-    // A pick from the list arrives as an input event that is not typing.
-    if (!(event instanceof InputEvent) || event.inputType === 'insertReplacementText') {
-      search().catch(fail)
-      return
-    }
-    loadStreets()
-      .then((all) => {
-        const options = suggestAddresses(all, ui.search.value, MAX_SUGGESTIONS)
-        ui.suggestions.replaceChildren(...options.map((option) => element('option', { attributes: { value: option.label } })))
-      })
-      .catch(fail)
-  })
-  ui.searchForm.addEventListener('submit', (event) => {
-    event.preventDefault()
-    search().catch(fail)
-  })
+  return refresh
 }
 
 async function loadAddressChunk(info: AddressChunkInfo, distanceStep: number): Promise<LoadedChunk> {
@@ -376,7 +475,16 @@ async function main(): Promise<void> {
       radius: Number(ui.radius.value),
       avoid: [],
       avoidRadius: Number(ui.avoidRadius.value),
+      maxCommute: null,
     },
+    commute: {
+      workplace: null,
+      mode: DEFAULT_COMMUTE_MODE,
+      maxMinutes: Number(ui.commuteMax.value),
+      times: null,
+      message: '',
+    },
+    selectedLegs: null,
     selected: null,
   }
   const overviewHexes = hexFeatureCollection(data.overview.hexes, data.overview.avoid, allIndexes(data.overview.hexes))
@@ -386,6 +494,7 @@ async function main(): Promise<void> {
   const context: AppContext = {
     map,
     detailPopup: createDetailPopup(),
+    workMarker: createWorkMarker(),
     ...data,
     hexAreaKm2: getHexagonAreaAvg(data.detail.hexes.resolution, 'km2'),
     addressChunks: createChunkCache(
@@ -394,8 +503,6 @@ async function main(): Promise<void> {
     ),
   }
   startApp(context, initial)
-  startDetailLoading(context)
-  startAddressLoading(context)
 }
 
 main().catch((error: unknown) => {

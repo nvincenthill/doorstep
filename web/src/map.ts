@@ -1,9 +1,10 @@
 import type { ExpressionSpecification, FillLayerSpecification } from '@maplibre/maplibre-gl-style-spec'
 import type { FeatureCollection, Point, Polygon } from 'geojson'
-import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
+import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 
 import type { AddressProperties } from './address-features'
+import { element } from './dom'
 import type { LonLat } from './hex-detail'
 import { cellPolygon, type HexProperties } from './hex-features'
 import type { Bounds } from './hex-viewport'
@@ -180,6 +181,20 @@ export function setSelectedAddress(map: MapLibreMap, position: LonLat | null): v
 
 export function setDetailHexes(map: MapLibreMap, hexes: FeatureCollection<Polygon, HexProperties>): void {
   map.getSource<GeoJSONSource>(DETAIL_SOURCE)?.setData(hexes)
+}
+
+export function setOverviewHexes(map: MapLibreMap, hexes: FeatureCollection<Polygon, HexProperties>): void {
+  map.getSource<GeoJSONSource>(OVERVIEW_SOURCE)?.setData(hexes)
+}
+
+export function createWorkMarker(): Marker {
+  const pin = element('div', { className: 'work-marker', text: 'Work' })
+  return new Marker({ element: pin, anchor: 'bottom' })
+}
+
+export function setWorkMarker(map: MapLibreMap, marker: Marker, position: LonLat | null): void {
+  if (position === null) marker.remove()
+  else marker.setLngLat([position.lon, position.lat]).addTo(map)
 }
 
 export function viewBounds(map: MapLibreMap): Bounds {

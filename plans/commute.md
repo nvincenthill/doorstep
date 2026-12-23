@@ -187,11 +187,13 @@ Run the checks for the language after each step (typecheck, lint and tests, or r
   - Result: eight trips against the Transitous planner, from "ready to leave" to the arrival, for four or six start times between 7:00 and 8:45. The median error is 14 %, and the range is 1 to 40 %.
   - The largest error is San Mateo to Palo Alto (model 43 min, planner 31 min). The planner samples were 30 minutes apart, the same as the trains, so they all had the same short wait. The model uses the average wait of 15 minutes.
   - The planner has no BART trains on January 13, so the comparison uses January 6.
-- [ ] 6. Add the worker and the loading and error states. Discard an old result if the user changes the address or the mode during a search.
-- [ ] 7. Add the commute rule to the score, the paint expression and the summary, with tests for a time equal to the limit.
-- [ ] 8. Add the panel group, the work marker, and the commute total and legs in the details. Round the legs so that they add up to the total.
-- [ ] 9. Check the app at desktop and phone width. Measure the time for a new address, the slider and the memory.
-- [ ] 10. Update the README and the docs. Add the credits that the agencies require. Before the deploy, get the result of the terms review from the user.
+- [x] 6. Add the worker and the loading and error states. Discard an old result if the user changes the address or the mode during a search.
+- [x] 7. Add the commute rule to the score, the paint expression and the summary, with tests for a time equal to the limit.
+- [x] 8. Add the panel group, the work marker, and the commute total and legs in the details. Round the legs so that they add up to the total.
+- [x] 9. Check the app at desktop and phone width. Measure the time for a new address, the slider and the memory.
+  - Result (headless Chromium, 1280 and 375 px): the first address takes about 0.75 s from the local server, a new mode 0.2 to 0.7 s, and a slider step 25 to 28 ms in most runs (one was 376 ms). The JavaScript heap goes from 84 to 161 MB. This includes the street index of the address search, but not the memory of the worker. A failed download shows a message, and the next try works.
+- [x] 10. Update the README and the docs. Add the credits that the agencies require. Before the deploy, get the result of the terms review from the user.
+  - The terms review is still open. The user must give its result before the deploy.
 
 Steps 1–5 use only new files, so they can start now. Steps 6–10 wait for the walk distance session.
 
@@ -212,4 +214,10 @@ Steps 1–5 use only new files, so they can start now. Steps 6–10 wait for the
 None that block the build. The review of the agency terms must be complete before the deploy.
 
 ## Status
-In progress
+Done. Not deployed.
+
+A person can enter a work address, choose walk, drive or transit, and set the longest total commute. The map, the summary and the address dots use the limit, and the details show the parts of the commute. All the work is in the browser, with 4.4 MB of data that loads only after the first work address.
+
+Differences from the plan: the address search moved to `web/src/address-box.ts`, because two boxes use it. The logic of the worker is in `commute-engine.ts` and `commute-client.ts`, so that tests can run it. The address search also got a fix for county short forms such as "Av".
+
+Before a push: the user must give the result of the terms review for the seven agencies other than AC Transit, because a push deploys the site.

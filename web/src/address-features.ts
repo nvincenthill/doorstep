@@ -11,7 +11,12 @@ function isInside(bounds: Bounds, lon: number, lat: number): boolean {
   return lon >= bounds.west && lon <= bounds.east && lat >= bounds.south && lat <= bounds.north
 }
 
-function addressFeature(chunk: AddressChunk, index: number, detailGrid: HexGrid): Feature<Point, AddressProperties> {
+function addressFeature(
+  chunk: AddressChunk,
+  index: number,
+  detailGrid: HexGrid,
+  commute: Uint8Array | null,
+): Feature<Point, AddressProperties> {
   const lon = chunk.lon[index] ?? 0
   const lat = chunk.lat[index] ?? 0
   const row = addressAvoidRow({ lon, lat }, detailGrid)
@@ -19,7 +24,7 @@ function addressFeature(chunk: AddressChunk, index: number, detailGrid: HexGrid)
   return {
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [lon, lat] },
-    properties: { chunk: chunk.cell, index, ...distanceProperties(chunk, index, avoidRow) },
+    properties: { chunk: chunk.cell, index, ...distanceProperties(chunk, index, avoidRow, commute) },
   }
 }
 
@@ -29,11 +34,12 @@ export function addressFeatureCollection(
   chunks: ReadonlyArray<AddressChunk>,
   area: Bounds,
   detailGrid: HexGrid,
+  commute: Uint8Array | null = null,
 ): FeatureCollection<Point, AddressProperties> {
   const features = chunks.flatMap((chunk) =>
     Array.from({ length: chunk.count }, (_, index) => index)
       .filter((index) => isInside(area, chunk.lon[index] ?? 0, chunk.lat[index] ?? 0))
-      .map((index) => addressFeature(chunk, index, detailGrid)),
+      .map((index) => addressFeature(chunk, index, detailGrid, commute)),
   )
   return { type: 'FeatureCollection', features }
 }

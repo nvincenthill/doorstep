@@ -36,6 +36,11 @@ describe('addressFeatureCollection', () => {
     expect(outside?.properties.avoid_freeway).toBeGreaterThan(100_000)
   })
 
+  it('takes the commute of its hexagon', () => {
+    const { features } = addressFeatureCollection([chunk], everywhere, detailGrid, Uint8Array.of(25))
+    expect(features.map((feature) => feature.properties.commute)).toEqual([25, 91])
+  })
+
   it('keeps only the addresses in the area', () => {
     const area = { west: -121.6, south: 37.4, east: -121.4, north: 37.6 }
     const features = addressFeatureCollection([chunk], area, detailGrid).features

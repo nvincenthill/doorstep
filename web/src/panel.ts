@@ -2,12 +2,13 @@ import { AMENITY_LABELS } from './amenities'
 import { amenityIcon } from './amenity-icon'
 import { AVOID_LABELS } from './avoid'
 import type { AvoidSite } from './avoid-binary'
+import { COMMUTE_MODE_LABELS, MAX_COMMUTE_MINUTES, TOO_LONG_MINUTES, type CommuteDetail, type CommuteLeg, type CommuteMode } from './commute'
 import { element } from './dom'
 import { formatDistance, walkMinutes } from './geo'
 import type { AmenityDetail, AvoidDetail, Detail } from './hex-detail'
 import { MAX_WALK_METERS } from './hex-binary'
 import { cellBounds } from './hex-viewport'
-import { ALL_MATCH_COLOR, partialColors, type MatchColor, type MatchCounts, type Selection } from './scoring'
+import { ALL_MATCH_COLOR, hasFilter, partialColors, type MatchColor, type MatchCounts, type Selection } from './scoring'
 import { zillowAddressUrl, zillowUrl } from './zillow'
 
 const numberFormat = new Intl.NumberFormat('en-US')
@@ -39,17 +40,22 @@ export function syncChips(container: HTMLElement, count: HTMLElement, selected: 
   })
 }
 
-export function renderRadius(input: HTMLInputElement, output: HTMLElement, radius: number): void {
+export function renderSlider(
+  input: HTMLInputElement,
+  output: HTMLElement,
+  value: number,
+  format: (value: number) => string,
+): void {
   const min = Number(input.min)
-  const share = (radius - min) / (Number(input.max) - min)
+  const share = (value - min) / (Number(input.max) - min)
   input.style.setProperty('--share', `${share * 100}%`)
-  const distance = formatDistance(radius)
-  input.setAttribute('aria-valuetext', distance)
-  output.textContent = distance
+  const text = format(value)
+  input.setAttribute('aria-valuetext', text)
+  output.textContent = text
 }
 
 export function summaryHeadline(counts: MatchCounts, selection: Selection, hexAreaKm2: number): string {
-  if (selection.amenities.length + selection.avoid.length === 0) return 'Select at least one place.'
+  if (!hasFilter(selection)) return 'Select at least one place.'
   if (counts.all === 0) return 'No full matches'
   const area = Math.round(counts.all * hexAreaKm2)
   return area === 0 ? '< 1 km²' : `${numberFormat.format(area)} km²`
@@ -66,6 +72,7 @@ export function addressEstimate(addresses: number): string {
 
 export function summaryHint(counts: MatchCounts, selection: Selection): string {
   if (counts.all > 0) return ''
+  if (selection.maxCommute !== null) return 'Try a longer commute or fewer filters.'
   if (selection.avoid.length > 0) return 'Try a shorter minimum distance or fewer filters.'
   return selection.amenities.length > 0 ? 'Try a longer walk or fewer amenities.' : ''
 }
@@ -102,19 +109,20 @@ export function renderSummary(
   }
   hint.textContent = summaryHint(counts, selection) || addressEstimate(addresses)
   hint.hidden = !hint.textContent
-  legend.hidden = selection.amenities.length + selection.avoid.length === 0
+  legend.hidden = !hasFilter(selection)
   if (legend.hidden) return
   legend.replaceChildren(legendItem([ALL_MATCH_COLOR], 'Full match', counts.all))
   const partial = partialColors(selection.amenities.length)
   if (partial.length > 0) legend.append(legendItem(partial, 'Partial match', counts.some))
 }
 
-type RowStatus = 'met' | 'missed' | 'too-close'
+type RowStatus = 'met' | 'missed' | 'too-close' | 'too-long'
 
 const STATUS_LABELS: Record<RowStatus, string> = {
   met: 'Meets distance rule',
   missed: 'Outside radius',
   'too-close': 'Too close',
+  'too-long': 'Too long',
 }
 
 interface Measurement {
@@ -203,6 +211,35 @@ function avoidSection(detail: Detail, radius: number): ReadonlyArray<HTMLElement
   return [detailGroup('Places to avoid', rule, farEnough, detail.avoid.map(avoidRow))]
 }
 
+const COMMUTE_NOTES: Readonly<Record<CommuteMode, string>> = {
+  walk: 'The walk starts at the center of the hexagon.',
+  drive: 'Average speeds, without heavy traffic or the time to park.',
+  transit: 'Average weekday times from 7:00 to 9:00. The wait is half of the time between vehicles.',
+}
+
+export function legText(leg: CommuteLeg): string {
+  const time = `${leg.minutes} min`
+  if (leg.kind === 'wait') return `Wait ${time}`
+  if (leg.kind === 'ride') return `${leg.line ?? 'Ride'} ${time}`
+  return `${leg.kind === 'walk' ? 'Walk' : 'Drive'} ${time}`
+}
+
+function commuteSection(commute: CommuteDetail | null): ReadonlyArray<HTMLElement> {
+  if (commute === null) return []
+  const tooLong = commute.minutes >= TOO_LONG_MINUTES
+  const total = tooLong ? `> ${MAX_COMMUTE_MINUTES} min` : `${commute.minutes} min`
+  const met = commute.minutes <= commute.maxMinutes
+  const row = detailRow(met ? 'met' : 'too-long', COMMUTE_MODE_LABELS[commute.mode], commute.workLabel, { distance: total })
+  const group = detailGroup('Commute', `Up to ${commute.maxMinutes} min`, met ? 1 : 0, [row])
+  // One leg is the same as the total.
+  if (commute.legs.length > 1) {
+    const legs = commute.legs.map((leg) => element('li', { text: legText(leg) }))
+    group.append(element('ol', { className: 'commute-legs', attributes: { 'aria-label': 'Parts of the commute' } }, legs))
+  }
+  group.append(element('p', { className: 'detail-note', text: COMMUTE_NOTES[commute.mode] }))
+  return [group]
+}
+
 function listingLink(text: string, href: string): HTMLElement {
   return element('a', { className: 'listing-link', text, attributes: { href, target: '_blank', rel: 'noreferrer' } })
 }
@@ -229,6 +266,7 @@ export function renderDetail(
   container: HTMLElement,
   detail: Detail | null,
   selection: Selection,
+  commute: CommuteDetail | null,
   onClose: () => void,
 ): void {
   if (detail === null) {
@@ -244,6 +282,7 @@ export function renderDetail(
   container.replaceChildren(
     closeButton,
     ...addressHeading(detail),
+    ...commuteSection(commute),
     ...amenitySection(detail, selection.radius),
     ...avoidSection(detail, selection.avoidRadius),
     listingSection(detail),

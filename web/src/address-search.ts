@@ -31,11 +31,23 @@ const ABBREVIATIONS: Readonly<Record<string, string>> = {
   court: 'ct',
   place: 'pl',
   terrace: 'ter',
+  circle: 'cir',
   highway: 'hwy',
   north: 'n',
   south: 's',
   east: 'e',
   west: 'w',
+}
+
+// Some counties use a different short form. Only the data needs these: a person
+// who types "te" can want "Telegraph".
+const DATA_VARIANTS: Readonly<Record<string, string>> = {
+  av: 'ave',
+  wy: 'way',
+  ci: 'cir',
+  te: 'ter',
+  bl: 'blvd',
+  lp: 'loop',
 }
 
 function words(text: string): ReadonlyArray<string> {
@@ -53,7 +65,7 @@ function parseStreetRow(row: unknown, cities: ReadonlyArray<string>): StreetEntr
   if (typeof name !== 'string' || city === undefined || !isUnknownArray(chunks) || !chunks.every(Number.isInteger)) {
     throw new Error('Street row has the wrong types')
   }
-  return { name, city, chunks: chunks.map(Number), words: words(`${name} ${city}`) }
+  return { name, city, chunks: chunks.map(Number), words: words(`${name} ${city}`).map((word) => DATA_VARIANTS[word] ?? word) }
 }
 
 export function parseStreetIndex(json: unknown): ReadonlyArray<StreetEntry> {

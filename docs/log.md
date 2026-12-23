@@ -49,3 +49,7 @@
 - 2026-12-23 13:12 — The summary adds an address estimate: the addresses of each hexagon whose median passes. It is one extra 16-bit file and no second scoring pass.
 - 2026-12-23 13:13 — A single search row with a magnifier and stronger text contrast leaves more space for the filters on a phone.
 - 2026-12-23 13:14 — Wait for the map to stop before a popup pan. A pan during an address search stopped the zoom too soon. Center the address in the visible map area so the sidebar or phone panel stays clear of it.
+- 2026-12-23 13:34 — Commute: one search in the browser from work backward, on a street graph and an average transit network. No server, no key and no timetable. The limit applies to the total, and the details show the parts.
+- 2026-12-23 13:34 — Lines of one agency that share two stops also get one shared line. Without it, the wait for a BART train below the bay was about 7 minutes too long.
+- 2026-12-23 13:34 — The commute map colors change after the worker answers (0.2 to 0.8 s in Chromium). An answer to an old address or mode is discarded.
+- 2026-12-23 13:34 — The address search now matches the county short forms (Av, Wy, Ci, Te, Bl, Lp). Before this, "College Ave, Oakland" found no street.

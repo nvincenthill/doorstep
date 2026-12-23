@@ -47,6 +47,14 @@ describe('suggestAddresses', () => {
     expect(labels).toEqual(['Market St, San Francisco', 'Market Place Dr, Oakland'])
   })
 
+  it('finds a street with a county short form', () => {
+    const county = parseStreetIndex({ cities: ['Oakland'], streets: [['College Av', 0, [1]], ['Telegraph Av', 0, [1]]] })
+    const labels = (text: string) => suggestAddresses(county, text, 5).map((suggestion) => suggestion.label)
+    expect(labels('5900 College Ave, Oakland')).toEqual(['5900 College Av, Oakland'])
+    expect(labels('College Av')).toEqual(['College Av, Oakland'])
+    expect(labels('te')).toEqual(['Telegraph Av, Oakland'])
+  })
+
   it('leaves out an empty city', () => {
     expect(suggestAddresses(streets, 'ridge', 5)[0]?.label).toBe('Ridge Rd')
   })

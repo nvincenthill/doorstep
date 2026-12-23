@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AmenityDetail } from './hex-detail'
-import { addressEstimate, summaryHeadline, summaryHint, walkMeasurement } from './panel'
+import { addressEstimate, legText, summaryHeadline, summaryHint, walkMeasurement } from './panel'
 import type { Selection } from './scoring'
 
-const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000 }
+const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000, maxCommute: null }
 const counts = { all: 100, some: 5 }
 
 describe('summaryHeadline', () => {
@@ -27,6 +27,7 @@ describe('summaryHint', () => {
     const none = { all: 0, some: 0 }
     expect(summaryHint(none, { ...empty, amenities: ['gym'] })).toMatch(/longer walk/)
     expect(summaryHint(none, { ...empty, avoid: ['airport'] })).toMatch(/shorter minimum distance/)
+    expect(summaryHint(none, { ...empty, maxCommute: 30 })).toMatch(/longer commute/)
     expect(summaryHint(none, empty)).toBe('')
     expect(summaryHint(counts, { ...empty, amenities: ['gym'] })).toBe('')
   })
@@ -51,6 +52,15 @@ describe('walkMeasurement', () => {
 
   it('omits both values when there is no place in the data', () => {
     expect(walkMeasurement({ ...coffee, nearest: null, walkDistance: null })).toEqual({ distance: '' })
+  })
+})
+
+describe('legText', () => {
+  it('names each kind of leg', () => {
+    expect(legText({ kind: 'walk', minutes: 10, line: null })).toBe('Walk 10 min')
+    expect(legText({ kind: 'wait', minutes: 5, line: 'BART Yellow' })).toBe('Wait 5 min')
+    expect(legText({ kind: 'ride', minutes: 20, line: 'BART Yellow' })).toBe('BART Yellow 20 min')
+    expect(legText({ kind: 'drive', minutes: 8, line: null })).toBe('Drive 8 min')
   })
 })
 

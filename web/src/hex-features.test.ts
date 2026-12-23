@@ -29,7 +29,12 @@ describe('hexFeature', () => {
       avoid_landfill: 5050,
       avoid_school: 450,
       avoid_nightlife: 5050,
+      commute: 91,
     })
+  })
+
+  it('has the commute of its row', () => {
+    expect(hexFeature(table, avoidTable, 0, Uint8Array.of(25)).properties.commute).toBe(25)
   })
 
   it('has a closed ring in [lng, lat] order', () => {

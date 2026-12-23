@@ -68,6 +68,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Slice 7: Design polish and performance — layout at phone width, empty and loading states, a check of the data size and load time — done when: the first load is less than 3 s on a fast connection and the layout works at 375 px width.
 - [x] Slice 9: Places to avoid — a second row of chips and a distance slider remove the hexagons that are too close — done when: tests pass, and the map, the summary and the detail panel use the avoid rule in a browser at desktop and phone width.
 - [x] Slice 10: Zillow links — a selected hexagon shows links to homes for rent and for sale on Zillow — done when: tests pass, and both links open the Zillow URL for the hexagon at desktop and phone width.
+- [x] Slice 11: Commute — a work address and a maximum commute by walk, drive or transit (plan: `plans/commute.md`) — done when: tests pass, the transit times are near those of a trip planner, and the limit works at desktop and phone width
 - [x] Popup design — separate the two distance rules, keep full place names visible and put estimates below distances. Check mixed, single and empty selections on desktop and phone.
 - [x] Sidebar design — group each slider with its filters. Use clear results, a map key and a short explanation. Check both layouts and keep the data credit visible.
 - [x] Appearance — start in dark mode. Let the user choose light or dark for the map and both panels. Keep the choice in this browser if storage is available.

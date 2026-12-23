@@ -5,7 +5,7 @@ import type { AddressChunk } from './address-binary'
 import { AMENITIES } from './amenities'
 import { makeAvoidTable } from './avoid-table-fixture'
 import type { Place } from './data'
-import { describeAddress, describeHex, type HexGrid } from './hex-detail'
+import { commuteSpot, describeAddress, describeHex, type HexGrid } from './hex-detail'
 import { hexCenter } from './hex-features'
 import { makeHexTable } from './hex-table-fixture'
 import { groupPlacesByAmenity } from './nearest'
@@ -25,7 +25,7 @@ const grids: HexGrid[] = [
   { hexes: makeHexTable([overviewCell], [AMENITIES.map(() => 0)]), avoid: makeAvoidTable([{ airport: 2000 }]) },
   { hexes: makeHexTable([cell], [walk]), avoid: makeAvoidTable([{ airport: 950, freeway: 1000 }]) },
 ]
-const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000 }
+const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000, maxCommute: null }
 
 describe('describeHex', () => {
   it('reports the nearest place and whether its walk distance is within the radius', () => {
@@ -114,5 +114,20 @@ describe('describeAddress', () => {
     const far = { ...chunk, lon: Float64Array.of(-122.5), lat: Float64Array.of(38.5) }
     const detail = describeAddress(far, 0, 'Far', detailGrid, { ...empty, avoid: ['airport'] }, placesByAmenity)
     expect(detail.avoid).toEqual([])
+  })
+})
+
+describe('commuteSpot', () => {
+  const [overviewGrid, detailGrid] = grids
+  if (overviewGrid === undefined || detailGrid === undefined) throw new Error('The test needs two grids')
+  const spotOf = (name: string) => commuteSpot(describeHex(name, grids, empty, placesByAmenity), detailGrid, overviewGrid)
+
+  it('finds the row in the grid of the hexagon', () => {
+    expect(spotOf(cell)).toEqual({ grid: 'detail', index: 0 })
+    expect(spotOf(overviewCell)).toEqual({ grid: 'overview', index: 0 })
+  })
+
+  it('has no row outside the grids', () => {
+    expect(spotOf(latLngToCell(38.5, -122.5, 10))).toBeNull()
   })
 })

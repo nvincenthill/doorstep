@@ -1,0 +1,17 @@
+{
+  "release": "2026-12-16.0",
+  "resolution": 9,
+  "amenities": [
+    "grocery",
+    "gym",
+    "coffee",
+    "park",
+    "pharmacy",
+    "school",
+    "transit",
+    "library"
+  ],
+  "count": 91991,
+  "distanceStep": 10,
+  "tooFarCode": 151
+}

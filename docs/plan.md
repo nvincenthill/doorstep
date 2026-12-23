@@ -24,8 +24,8 @@ Show a person which parts of the SF Bay Area put all the amenities that they sel
 ## Assumptions
 - Area: the nine Bay Area counties, in a bounding box of about -123.1, 36.9 to -121.2, 38.9.
 - Overture release: `2026-12-16.0`, pinned in one constant in the scripts.
-- Grid: H3 resolution 9 (edge of about 175 m). The script keeps all cells that contain at least one building (about 92k), because a cell with no buildings is not a place to live. This also removes water and empty hills.
-- Distance is measured from the hex center. The error is about 175 m or less. The UI tells the user this.
+- Grid: H3 resolution 10 (edge of about 66 m, 382k cells) for detail and the summary, and H3 resolution 9 (about 175 m, 92k cells) for the zoomed-out map. The script keeps all cells that contain at least one building, because a cell with no buildings is not a place to live. This also removes water and empty hills.
+- Distance is measured from the hex center, in 10 m steps. The error is about 66 m or less when zoomed in. The UI tells the user this.
 - Amenity types and their Overture source (`basic_category` or `taxonomy.primary`; the old `categories` column does not exist now):
   - grocery: `taxonomy.primary` like `%grocery_store`, `wholesale_grocer`, `warehouse_club_store`, plus a brand allowlist (Trader Joe's and Whole Foods are mostly `specialty_foods_store`).
   - gym: `gym`, `fitness_studio`, `cycle_studio`. coffee: `coffee_shop`, `cafe`. park: `park`, `dog_park`.
@@ -43,7 +43,7 @@ Show a person which parts of the SF Bay Area put all the amenities that they sel
 
 **Data pipeline (`scripts/`, Python 3.12):**
 1. `extract_places.py` — query Overture `places` on S3 with DuckDB for the bounding box. Map the Overture categories to our amenity types and filter by confidence. Write `web/public/data/places.json` (name, amenity type, lon, lat).
-2. `build_hexes.py` — query Overture `buildings` for the bounding box. Convert each building centroid to an H3 res-9 cell and keep the distinct cells. For each cell center, find the nearest place of each type with a KD-tree in a local metric projection. Store each distance as an integer in meters, capped at the maximum radius + 1. Write `web/public/data/hexes.json` (H3 id and one distance for each type).
+2. `build_hexes.py` — query Overture `buildings` for the bounding box. Convert each building centroid to an H3 res-9 cell and keep the distinct cells. For each cell center, find the nearest place of each type with a KD-tree in a local metric projection. Store each distance as an integer in meters, capped at the maximum radius + 1. Write `web/public/data/hexes.bin.gz` (res 10) and `hexes-r9.bin.gz` (res 9): the H3 ids, then one byte for each distance. `hexes.json` and `hexes-r9.json` hold the metadata.
 - Pure functions (category mapping, distance, projection) have pytest tests. The S3 queries do not have tests.
 
 **Web app (`web/`, TypeScript):**
@@ -63,6 +63,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Slice 4: Filters — amenity toggles and a radius slider drive the hex style through a paint expression, with a legend — done when: the Vitest tests for scoring pass, and a toggle or slider change updates the map in less than 100 ms in the browser.
 - [x] Slice 5: Hex details — a click on a hex shows the nearest place of each selected type, with the name and the distance — done when: the Vitest tests for the nearest-place lookup pass, and a click on a hex in SF shows correct places.
 - [x] Slice 6: Deploy and README — build, deploy to a free static host, and write the README — done when: the public URL loads and works in a new browser profile.
+- [x] Slice 8: Smaller hexagons — 66 m hexagons when zoomed in, 175 m when zoomed out, compact binary data — done when: tests pass, the zoomed-in map shows 66 m hexagons, and the heap stays near 250 MB or less.
 - [x] Slice 7: Design polish and performance — layout at phone width, empty and loading states, a check of the data size and load time — done when: the first load is less than 3 s on a fast connection and the layout works at 375 px width.
 
 ## Stretch

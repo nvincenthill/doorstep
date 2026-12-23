@@ -1,7 +1,7 @@
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
 
 import { AMENITIES, type Amenity } from './amenities'
-import type { HexRecord } from './data'
+import type { HexTable } from './hex-binary'
 
 export interface Selection {
   readonly amenities: ReadonlyArray<Amenity>
@@ -19,27 +19,43 @@ const PARTIAL_RAMP = ['#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#5
 export const ALL_MATCH_COLOR = '#0e3d7e'
 export const NO_MATCH_COLOR = 'rgba(0, 0, 0, 0)'
 
-function amenityIndex(amenity: Amenity): number {
-  return AMENITIES.indexOf(amenity)
+interface Threshold {
+  readonly offset: number
+  readonly maxCode: number
 }
 
-export function countMet(hex: HexRecord, selection: Selection): number {
-  return selection.amenities.filter(
-    (amenity) => (hex.distances[amenityIndex(amenity)] ?? Infinity) <= selection.radius,
-  ).length
+// A distance of code × step is within the radius when the code is at most
+// floor(radius / step), so the hot loop compares bytes and does no math.
+function thresholds(table: HexTable, selection: Selection): ReadonlyArray<Threshold> {
+  const maxCode = Math.floor(selection.radius / table.distanceStep)
+  return selection.amenities.map((amenity) => ({ offset: AMENITIES.indexOf(amenity) * table.count, maxCode }))
 }
 
-export function countMatches(hexes: ReadonlyArray<HexRecord>, selection: Selection): MatchCounts {
-  const total = selection.amenities.length
-  return hexes.reduce<MatchCounts>(
-    (counts, hex) => {
-      const met = countMet(hex, selection)
-      if (total > 0 && met === total) return { ...counts, all: counts.all + 1 }
-      if (met > 0) return { ...counts, some: counts.some + 1 }
-      return counts
-    },
-    { all: 0, some: 0 },
+function metAt(table: HexTable, limits: ReadonlyArray<Threshold>, index: number): number {
+  return limits.reduce((met, limit) => met + ((table.codes[limit.offset + index] ?? Infinity) <= limit.maxCode ? 1 : 0), 0)
+}
+
+export function countMet(table: HexTable, index: number, selection: Selection): number {
+  return metAt(table, thresholds(table, selection), index)
+}
+
+// One typed-array pass for each selected amenity, then one pass to count. The
+// summary runs this over 382k hexes on each slider frame, so it avoids a
+// callback and an object for each hex and amenity.
+function metCounts(table: HexTable, limits: ReadonlyArray<Threshold>): Uint8Array {
+  return limits.reduce(
+    (met, limit) => met.map((count, index) => count + ((table.codes[limit.offset + index] ?? Infinity) <= limit.maxCode ? 1 : 0)),
+    new Uint8Array(table.count),
   )
+}
+
+export function countMatches(table: HexTable, selection: Selection): MatchCounts {
+  const total = selection.amenities.length
+  if (total === 0) return { all: 0, some: 0 }
+  const met = metCounts(table, thresholds(table, selection))
+  const all = met.filter((count) => count === total).length
+  const some = met.filter((count) => count > 0).length - all
+  return { all, some }
 }
 
 export function partialColors(selectedCount: number): ReadonlyArray<string> {

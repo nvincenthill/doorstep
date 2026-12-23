@@ -22,3 +22,7 @@
 - 2026-12-23 12:12 — A tap on a hexagon scrolls the details into view, because on a phone they are below the fold of the bottom sheet.
 - 2026-12-23 12:14 — Renamed the app from Livable Radius to Doorstep. The user chose the name.
 - 2026-12-23 12:17 — Slice 6 done: deployed to https://nvincenthill.github.io/doorstep/ through GitHub Actions. A headless check of the live URL shows the same behavior as the local build (ready in 3.2 s).
+- 2026-12-23 12:28 — The user asked for smaller hexagons and chose H3 resolution 10 (66 m). JSON at this size is 4.9 MB gzip, so the hexes are now a binary file: an 8-byte id and one byte for each distance in 10 m steps (2.07 MB gzip). The pipeline gzips the file, because GitHub Pages does not compress binary files.
+- 2026-12-23 12:28 — With 382k hexagons as GeoJSON, the browser heap was about 950 MB. The user chose a zoom-based view: res 9 (92k) below zoom 13, and res 10 for the visible area only from zoom 13. The heap is now 167–239 MB. The summary uses the res-10 data.
+- 2026-12-23 12:28 — The selected-hex outline now has its own one-feature source. On the big source, tiles cut the hexagons at tile edges (buffer 0), and the line layer drew those cuts as black lines.
+- 2026-12-23 12:28 — The hex data is now a columnar table (typed arrays), not one object for each hex. The summary count takes 19–30 ms for 382k hexes. MapLibre retiling is the larger part of the slider delay.

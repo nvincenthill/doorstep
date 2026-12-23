@@ -1,0 +1,89 @@
+import { splitLongToH3Index } from 'h3-js'
+
+import { AMENITIES } from './amenities'
+import { isFiniteNumber, isRecord, isUnknownArray } from './data'
+
+export interface HexMeta {
+  readonly release: string
+  readonly resolution: number
+  readonly count: number
+  readonly distanceStep: number
+}
+
+// Columns, not objects: 382k hexes as objects with arrays cost about 90 MB of
+// heap, and this table costs about 20 MB.
+export interface HexTable {
+  readonly release: string
+  readonly resolution: number
+  readonly count: number
+  readonly distanceStep: number
+  readonly cells: ReadonlyArray<string>
+  // One block of `count` codes for each amenity, in AMENITIES order.
+  readonly codes: Uint8Array
+}
+
+const BYTES_PER_CELL_ID = 8
+const GZIP_MAGIC = [0x1f, 0x8b] as const
+
+function hasSameAmenityOrder(value: unknown): boolean {
+  return (
+    isUnknownArray(value) &&
+    value.length === AMENITIES.length &&
+    value.every((amenity, index) => amenity === AMENITIES[index])
+  )
+}
+
+export function parseHexMeta(json: unknown): HexMeta {
+  if (
+    !isRecord(json) ||
+    typeof json.release !== 'string' ||
+    !isFiniteNumber(json.resolution) ||
+    !isFiniteNumber(json.count) ||
+    !isFiniteNumber(json.distanceStep)
+  ) {
+    throw new Error('Hex metadata is missing a field')
+  }
+  // The distances are stored by position, so the app and the pipeline must agree on the order.
+  if (!hasSameAmenityOrder(json.amenities)) {
+    throw new Error('Hex metadata amenities do not match the app')
+  }
+  return { release: json.release, resolution: json.resolution, count: json.count, distanceStep: json.distanceStep }
+}
+
+export function isGzip(bytes: Uint8Array): boolean {
+  return bytes[0] === GZIP_MAGIC[0] && bytes[1] === GZIP_MAGIC[1]
+}
+
+// Some servers decompress the file on the way (Content-Encoding: gzip) and some
+// do not, so look at the bytes, not at the headers.
+export async function gunzipIfNeeded(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  if (!isGzip(bytes)) return bytes
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Uint8Array(await new Response(stream).arrayBuffer())
+}
+
+// Layout from scripts/build_hexes.py, all little-endian: the low 32 bits of
+// every cell id, then the high 32 bits, then one byte block for each amenity.
+export function decodeHexes(meta: HexMeta, bytes: Uint8Array): HexTable {
+  const { count } = meta
+  const expectedLength = count * (BYTES_PER_CELL_ID + AMENITIES.length)
+  if (bytes.length !== expectedLength) {
+    throw new Error(`Hex data has ${bytes.length} bytes, expected ${expectedLength}`)
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const cells = Array.from({ length: count }, (_, index) =>
+    splitLongToH3Index(view.getUint32(index * 4, true), view.getUint32((count + index) * 4, true)),
+  )
+  return {
+    release: meta.release,
+    resolution: meta.resolution,
+    count,
+    distanceStep: meta.distanceStep,
+    cells,
+    codes: bytes.subarray(count * BYTES_PER_CELL_ID),
+  }
+}
+
+export function distanceAt(table: HexTable, amenityIndex: number, index: number): number {
+  return (table.codes[amenityIndex * table.count + index] ?? 0) * table.distanceStep
+}

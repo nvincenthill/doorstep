@@ -2,14 +2,14 @@ import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import { cellToBoundary, cellToLatLng } from 'h3-js'
 
 import { AMENITIES, type Amenity } from './amenities'
-import type { HexRecord } from './data'
+import { distanceAt, type HexTable } from './hex-binary'
 
 export type HexProperties = { readonly cell: string } & Readonly<Record<Amenity, number>>
 
-function hexProperties(hex: HexRecord): HexProperties {
-  const distanceTo = (amenity: Amenity): number => hex.distances[AMENITIES.indexOf(amenity)] ?? Infinity
+function hexProperties(table: HexTable, index: number): HexProperties {
+  const distanceTo = (amenity: Amenity): number => distanceAt(table, AMENITIES.indexOf(amenity), index)
   return {
-    cell: hex.cell,
+    cell: table.cells[index] ?? '',
     grocery: distanceTo('grocery'),
     gym: distanceTo('gym'),
     coffee: distanceTo('coffee'),
@@ -21,18 +21,25 @@ function hexProperties(hex: HexRecord): HexProperties {
   }
 }
 
-export function hexFeature(hex: HexRecord): Feature<Polygon, HexProperties> {
+export function cellPolygon(cell: string): Polygon {
   // The second argument asks h3-js for GeoJSON order: [lng, lat] and a closed ring.
-  const ring = cellToBoundary(hex.cell, true)
-  return {
-    type: 'Feature',
-    geometry: { type: 'Polygon', coordinates: [ring] },
-    properties: hexProperties(hex),
-  }
+  return { type: 'Polygon', coordinates: [cellToBoundary(cell, true)] }
 }
 
-export function hexFeatureCollection(hexes: ReadonlyArray<HexRecord>): FeatureCollection<Polygon, HexProperties> {
-  return { type: 'FeatureCollection', features: hexes.map(hexFeature) }
+export function hexFeature(table: HexTable, index: number): Feature<Polygon, HexProperties> {
+  const properties = hexProperties(table, index)
+  return { type: 'Feature', geometry: cellPolygon(properties.cell), properties }
+}
+
+export function hexFeatureCollection(
+  table: HexTable,
+  indexes: Iterable<number>,
+): FeatureCollection<Polygon, HexProperties> {
+  return { type: 'FeatureCollection', features: Array.from(indexes, (index) => hexFeature(table, index)) }
+}
+
+export function allIndexes(table: HexTable): Uint32Array {
+  return Uint32Array.from({ length: table.count }, (_, index) => index)
 }
 
 export function hexCenter(cell: string): { lon: number; lat: number } {

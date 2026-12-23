@@ -12,20 +12,23 @@ Overture Maps is a good fit for this. Its `places` theme has consistent categori
 ## How to use it
 1. Select amenities in "I want to live near" (grocery, gym, coffee and park are selected by default).
 2. Move the radius slider (200–1500 m). The panel shows the walk time.
-3. Dark blue hexagons have everything. Light blue hexagons have some of it. The summary gives the total area that matches.
-4. Click a hexagon to see the nearest place of each type, with its name, distance and walk time.
+3. Select places in "I do not want to live near" (airport, power plant, freeway, rail track, industrial area, landfill or quarry, school, bar or nightclub). Then set the minimum distance (200 m to 5 km). The map removes the hexagons that are too close.
+4. Dark blue hexagons have everything. Light blue hexagons have some of it. The summary gives the total area that matches.
+5. Click a hexagon to see the nearest place of each type, with its name and distance.
 
 ## How it works
 ```
 Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──► web/public/data/places.json       (30k places)
                          ──DuckDB──► scripts/build_hexes.py    ──► web/public/data/hexes.bin.gz     (382k 66 m hexes)
                                                                ──► web/public/data/hexes-r9.bin.gz  (92k 175 m hexes)
+                         ──DuckDB──► scripts/build_avoid.py    ──► web/public/data/avoid*.bin.gz    (distances to places to avoid)
                                                                          │
                                        static site (Vite + MapLibre) ◄───┘
 ```
 - **Precompute, then compare.** For each H3 hexagon that contains at least one building, the pipeline stores the distance to the nearest place of each amenity type. In the browser, a filter is only `distance <= radius` for each selected type.
 - **Two grids.** The main grid is H3 resolution 10 (edge of about 66 m, 382k hexagons). When you zoom out, the map draws resolution 9 (about 175 m, 92k hexagons). At that zoom a 66 m hexagon is only a few pixels wide, and 382k polygons would need about 950 MB of browser memory. From zoom 13, the map draws 66 m hexagons for the visible area only. The summary always uses the 66 m data.
-- **Compact data.** Each hexagon is 16 bytes: an 8-byte H3 id and one byte for each amenity, in 10 m steps. The file is gzipped by the pipeline, because GitHub Pages does not compress binary files. The data is 2.9 MB gzip in total.
+- **Compact data.** Each hexagon is 16 bytes: an 8-byte H3 id and one byte for each amenity, in 10 m steps. The file is gzipped by the pipeline, because GitHub Pages does not compress binary files. The amenity data is 2.9 MB gzip in total, and the avoid data adds 2.2 MB.
+- **Distance to the edge, not to a point.** A large airport is not a point. For the places to avoid, the pipeline measures to the edge of the shape in the Overture `base` and `transportation` themes. Schools and bars are points. The browser does not have the shapes, so each hexagon also stores the name of the nearest site.
 - **The GPU does the coloring.** The fill color is one MapLibre `match` expression over the hex properties. A change to a toggle or to the slider is one `setPaintProperty` call.
 - **No backend and no keys.** The basemap is OpenFreeMap. The site runs on GitHub Pages for free.
 
@@ -35,6 +38,8 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
 - **The category mapping is a judgment call.** It is in `scripts/amenities.py`, and it has tests. Two findings from the real data:
   - Trader Joe's and Whole Foods are mostly tagged `specialty_foods_store`. Because of this, grocery stores also use a brand allowlist inside the food store category.
   - Overture tags freight railroads and rail yards as `train_station`, so the pipeline removes them by name. Overture has no bus stops, so "transit" means rail stations only (BART, Caltrain, Muni Metro, VTA, ACE, Capitol Corridor).
+- **What counts as a place to avoid is also a judgment call.** It is in `scripts/avoid.py`. Most mapped power plants are solar panels, so solar, battery, wind and hydro plants do not count. Freeway ramps, tunnels, heliports and former landfills do not count. Homeless shelters and similar services are not an option, because that filter targets a group of people.
+- **Distance is not noise.** The app does not know flight paths, wind or sound walls.
 - **Data quality filter:** the pipeline drops places with confidence below 0.5 and places that are permanently closed. Some noise remains (a few places are in the wrong category).
 - **"Where can I live" means "where there are buildings".** Hexagons with no buildings (water, open space) are removed. The data has no rent, no zoning and no info about which buildings are homes.
 - **Cut for time:** address search, park polygons (a large park is one point today), a list of the best neighborhoods, and shareable URLs.
@@ -43,12 +48,13 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
 Requirements: Python 3.12, Node 24, pnpm.
 
 ```bash
-# Data (optional: the generated files are committed). This takes about 20 s.
+# Data (optional: the generated files are committed). This takes about 1 min.
 python3.12 -m venv .venv
 .venv/bin/pip install -r scripts/requirements.txt
 cd scripts
 ../.venv/bin/python extract_places.py
 ../.venv/bin/python build_hexes.py
+../.venv/bin/python build_avoid.py   # reads the output of the two scripts before it
 ../.venv/bin/pytest -q
 cd ..
 

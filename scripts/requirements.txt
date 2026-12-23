@@ -3,3 +3,4 @@ h3==4.*
 scipy
 numpy
 pytest
+shapely==2.*

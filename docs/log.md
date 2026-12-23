@@ -26,3 +26,8 @@
 - 2026-12-23 12:28 — With 382k hexagons as GeoJSON, the browser heap was about 950 MB. The user chose a zoom-based view: res 9 (92k) below zoom 13, and res 10 for the visible area only from zoom 13. The heap is now 167–239 MB. The summary uses the res-10 data.
 - 2026-12-23 12:28 — The selected-hex outline now has its own one-feature source. On the big source, tiles cut the hexagons at tile edges (buffer 0), and the line layer drew those cuts as black lines.
 - 2026-12-23 12:28 — The hex data is now a columnar table (typed arrays), not one object for each hex. The summary count takes 19–30 ms for 382k hexes. MapLibre retiling is the larger part of the slider delay.
+- 2026-12-23 12:33 — Slice 9 done: places to avoid. The user accepted a fixed list of eight types, one separate slider up to 5 km, and a rule that removes a hexagon. A hexagon that is too close has no color, so the blue scale keeps its meaning.
+- 2026-12-23 12:33 — The avoid distance goes to the edge of the shape (Shapely STRtree), because a point in the center of an airport can be far from its fence.
+- 2026-12-23 12:33 — The avoid data is in separate files with the same cell order as the hexagon files. This keeps the hexagon format stable. It uses 50 m steps, because 20 m steps made the file about 0.5 MB larger.
+- 2026-12-23 12:33 — Solar, battery, wind and hydro plants do not count as power plants. 312 of the 381 mapped plants are only solar.
+- 2026-12-23 12:33 — Measured with the avoid data: ready in 1.8 s in headless Chromium from a local server, 36–44 ms for a slider frame, and about 165 MB for the heap and buffers when zoomed in.

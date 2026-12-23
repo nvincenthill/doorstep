@@ -1,28 +1,34 @@
-import { AMENITIES, AMENITY_LABELS, isAmenity, type Amenity } from './amenities'
+import { AMENITY_LABELS } from './amenities'
+import { AVOID_LABELS } from './avoid'
+import type { AvoidSite } from './avoid-binary'
 import { element } from './dom'
 import { formatDistance, walkMinutes } from './geo'
-import type { AmenityDetail, HexDetail } from './hex-detail'
-import { ALL_MATCH_COLOR, partialColors, type MatchCounts } from './scoring'
+import type { AmenityDetail, AvoidDetail, HexDetail } from './hex-detail'
+import { ALL_MATCH_COLOR, partialColors, type MatchCounts, type Selection } from './scoring'
 
 const numberFormat = new Intl.NumberFormat('en-US')
 
-export function createAmenityChips(container: HTMLElement, onToggle: (amenity: Amenity) => void): void {
-  const chips = AMENITIES.map((amenity) => {
+export function createChips<Value extends string>(
+  container: HTMLElement,
+  labels: Readonly<Record<Value, string>>,
+  values: ReadonlyArray<Value>,
+  onToggle: (value: Value) => void,
+): void {
+  const chips = values.map((value) => {
     const chip = element('button', {
       className: 'chip',
-      text: AMENITY_LABELS[amenity],
-      attributes: { type: 'button', 'aria-pressed': 'false', 'data-amenity': amenity },
+      text: labels[value],
+      attributes: { type: 'button', 'aria-pressed': 'false', 'data-value': value },
     })
-    chip.addEventListener('click', () => onToggle(amenity))
+    chip.addEventListener('click', () => onToggle(value))
     return chip
   })
   container.replaceChildren(...chips)
 }
 
-export function syncAmenityChips(container: HTMLElement, selected: ReadonlyArray<Amenity>): void {
+export function syncChips(container: HTMLElement, selected: ReadonlyArray<string>): void {
   Array.from(container.children).forEach((chip) => {
-    const amenity = chip.getAttribute('data-amenity')
-    chip.setAttribute('aria-pressed', String(isAmenity(amenity) && selected.includes(amenity)))
+    chip.setAttribute('aria-pressed', String(selected.includes(chip.getAttribute('data-value') ?? '')))
   })
 }
 
@@ -31,27 +37,39 @@ export function renderRadius(valueOutput: HTMLElement, walkHint: HTMLElement, ra
   walkHint.textContent = `about a ${walkMinutes(radius)} min walk`
 }
 
-function summaryHeadline(counts: MatchCounts, selectedCount: number, hexAreaKm2: number): string {
-  if (selectedCount === 0) return 'Select at least one amenity.'
-  if (counts.all === 0) return 'No area has all of these. Try a larger radius or fewer amenities.'
-  const area = Math.round(counts.all * hexAreaKm2)
-  return `${numberFormat.format(area)} km² has all ${selectedCount}`
+export function renderAvoidRadius(group: HTMLElement, valueOutput: HTMLElement, selection: Selection): void {
+  // With no avoid type selected, the slider does nothing, so do not show it.
+  group.hidden = selection.avoid.length === 0
+  valueOutput.textContent = formatDistance(selection.avoidRadius)
 }
 
-function summaryDetail(counts: MatchCounts, selectedCount: number): string {
-  if (selectedCount === 0) return ''
-  return `${numberFormat.format(counts.all)} hexagons match fully · ${numberFormat.format(counts.some)} partly`
+export function summaryHeadline(counts: MatchCounts, selection: Selection, hexAreaKm2: number): string {
+  const wanted = selection.amenities.length
+  const avoided = selection.avoid.length
+  if (wanted === 0 && avoided === 0) return 'Select at least one place.'
+  if (counts.all === 0 && avoided > 0) return 'No area passes. Try a shorter distance to avoid, or fewer places.'
+  if (counts.all === 0) return 'No area has all of these. Try a larger radius or fewer amenities.'
+  const area = `${numberFormat.format(Math.round(counts.all * hexAreaKm2))} km²`
+  if (wanted === 0) return `${area} is far enough away`
+  if (avoided === 0) return `${area} has all ${wanted}`
+  return `${area} has all ${wanted} and avoids ${avoided}`
+}
+
+function summaryDetail(counts: MatchCounts, selection: Selection): string {
+  const full = `${numberFormat.format(counts.all)} hexagons match fully`
+  if (selection.amenities.length > 0) return `${full} · ${numberFormat.format(counts.some)} partly`
+  return selection.avoid.length > 0 ? full : ''
 }
 
 export function renderSummary(
   headline: HTMLElement,
   detail: HTMLElement,
   counts: MatchCounts,
-  selectedCount: number,
+  selection: Selection,
   hexAreaKm2: number,
 ): void {
-  headline.textContent = summaryHeadline(counts, selectedCount, hexAreaKm2)
-  detail.textContent = summaryDetail(counts, selectedCount)
+  headline.textContent = summaryHeadline(counts, selection, hexAreaKm2)
+  detail.textContent = summaryDetail(counts, selection)
 }
 
 function swatch(color: string): HTMLElement {
@@ -60,18 +78,53 @@ function swatch(color: string): HTMLElement {
   return node
 }
 
-export function renderLegend(container: HTMLElement, selectedCount: number): void {
+function fullMatchLabel(selectedCount: number): string {
+  if (selectedCount === 0) return 'Far enough away'
+  return selectedCount === 1 ? 'Within radius' : `All ${selectedCount}`
+}
+
+export function renderLegend(container: HTMLElement, selection: Selection): void {
+  const selectedCount = selection.amenities.length
   const partial = partialColors(selectedCount)
   const allItem = element('span', { className: 'legend-item' }, [
     swatch(ALL_MATCH_COLOR),
-    element('span', { text: selectedCount > 1 ? `All ${selectedCount}` : 'Within radius' }),
+    element('span', { text: fullMatchLabel(selectedCount) }),
   ])
   const partialItem = element('span', { className: 'legend-item' }, [
     element('span', { className: 'swatch-row' }, [...partial].reverse().map(swatch)),
     element('span', { text: 'Some' }),
   ])
   container.replaceChildren(...(partial.length > 0 ? [allItem, partialItem] : [allItem]))
-  container.hidden = selectedCount === 0
+  container.hidden = selectedCount === 0 && selection.avoid.length === 0
+}
+
+type RowStatus = 'met' | 'missed' | 'too-close'
+
+function detailRow(status: RowStatus, label: string, placeText: string, distanceText: string): HTMLElement {
+  return element('li', { className: `detail-row ${status}` }, [
+    element('span', {
+      className: 'status-icon',
+      text: status === 'met' ? '✓' : '✕',
+      attributes: { role: 'img', 'aria-label': status },
+    }),
+    element('span', { className: 'detail-text' }, [
+      element('span', { className: 'detail-amenity', text: label }),
+      element('span', { className: 'detail-place', text: placeText }),
+    ]),
+    element('span', { className: 'detail-distance', text: distanceText }),
+  ])
+}
+
+function avoidSection(detail: HexDetail, avoidRadius: number): ReadonlyArray<HTMLElement> {
+  if (detail.avoid.length === 0) return []
+  const text =
+    detail.tooCloseCount === 0
+      ? `Nothing to avoid within ${formatDistance(avoidRadius)}`
+      : `${detail.tooCloseCount} of ${detail.avoid.length} to avoid closer than ${formatDistance(avoidRadius)}`
+  return [
+    element('h3', { className: 'detail-subheading', text }),
+    element('ul', { className: 'detail-list' }, detail.avoid.map(avoidRow)),
+  ]
 }
 
 function amenityRow(detail: AmenityDetail): HTMLElement {
@@ -81,23 +134,28 @@ function amenityRow(detail: AmenityDetail): HTMLElement {
     detail.nearest === null
       ? ''
       : `${formatDistance(detail.nearest.distance)} · ${walkMinutes(detail.nearest.distance)} min`
-  return element('li', { className: `detail-row ${status}` }, [
-    element('span', { className: 'status-icon', text: detail.withinRadius ? '✓' : '✕', attributes: { 'aria-label': status } }),
-    element('span', { className: 'detail-text' }, [
-      element('span', { className: 'detail-amenity', text: AMENITY_LABELS[detail.amenity] }),
-      element('span', { className: 'detail-place', text: placeText }),
-    ]),
-    element('span', { className: 'detail-distance', text: distanceText }),
-  ])
+  return detailRow(status, AMENITY_LABELS[detail.amenity], placeText, distanceText)
+}
+
+function avoidDistanceText(site: AvoidSite): string {
+  // The data has 50 m steps, so zero means "inside the area or next to it".
+  return site.distance === 0 ? 'under 50 m' : formatDistance(site.distance)
+}
+
+function avoidRow(detail: AvoidDetail): HTMLElement {
+  const status = detail.farEnough ? 'met' : 'too-close'
+  const label = AVOID_LABELS[detail.type]
+  if (detail.site === null) return detailRow(status, label, 'None within 5 km', '')
+  return detailRow(status, label, detail.site.name ?? 'No name in the data', avoidDistanceText(detail.site))
 }
 
 export function renderDetail(
   container: HTMLElement,
   detail: HexDetail | null,
-  radius: number,
+  selection: Selection,
   onClose: () => void,
 ): void {
-  if (detail === null || detail.amenities.length === 0) {
+  if (detail === null || detail.amenities.length + detail.avoid.length === 0) {
     container.hidden = true
     container.replaceChildren()
     return
@@ -108,13 +166,18 @@ export function renderDetail(
     attributes: { type: 'button', 'aria-label': 'Close details' },
   })
   closeButton.addEventListener('click', onClose)
+  const heading =
+    detail.amenities.length === 0
+      ? 'This hexagon'
+      : `${detail.metCount} of ${detail.amenities.length} within ${formatDistance(selection.radius)}`
   container.replaceChildren(
     element('div', { className: 'detail-header' }, [
-      element('h2', { text: `${detail.metCount} of ${detail.amenities.length} within ${formatDistance(radius)}` }),
+      element('h2', { text: heading }),
       closeButton,
     ]),
     element('p', { className: 'muted', text: 'Nearest of each, from the center of this hexagon.' }),
     element('ul', { className: 'detail-list' }, detail.amenities.map(amenityRow)),
+    ...avoidSection(detail, selection.avoidRadius),
   )
   container.hidden = false
 }

@@ -5,6 +5,7 @@ Show a person which parts of the SF Bay Area put all the amenities that they sel
 
 ## Requirements
 - The user selects one or more amenity types from a fixed list.
+- The user can also select places to avoid from a fixed list, with a separate minimum distance (200–5000 m, 1000 m by default). See `plans/avoid-places.md`.
 - The user sets a radius with a slider (200–1500 m, 500 m by default).
 - The map shows a hex heat map. Hexes that meet all the selected amenities are bright. Hexes that meet only some of them are dim, in steps.
 - The map updates in less than 100 ms after a change to a toggle or to the radius.
@@ -65,6 +66,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Slice 6: Deploy and README — build, deploy to a free static host, and write the README — done when: the public URL loads and works in a new browser profile.
 - [x] Slice 8: Smaller hexagons — 66 m hexagons when zoomed in, 175 m when zoomed out, compact binary data — done when: tests pass, the zoomed-in map shows 66 m hexagons, and the heap stays near 250 MB or less.
 - [x] Slice 7: Design polish and performance — layout at phone width, empty and loading states, a check of the data size and load time — done when: the first load is less than 3 s on a fast connection and the layout works at 375 px width.
+- [x] Slice 9: Places to avoid — a second row of chips and a distance slider remove the hexagons that are too close — done when: tests pass, and the map, the summary and the detail panel use the avoid rule in a browser at desktop and phone width.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

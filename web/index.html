@@ -12,7 +12,7 @@
     <aside class="panel" aria-label="Filters">
       <header class="panel-header">
         <h1>Doorstep</h1>
-        <p class="muted">Find where in the Bay Area everything you need is a short walk away.</p>
+        <p class="muted">Find where in the Bay Area everything you need is close, and everything you avoid is far.</p>
       </header>
 
       <section class="group">
@@ -26,6 +26,17 @@
           <span id="walk-hint" class="muted">about a 6 min walk</span>
         </label>
         <input id="radius" type="range" min="200" max="1500" step="50" value="500" />
+      </section>
+
+      <section class="group">
+        <h2 class="label">I do not want to live near</h2>
+        <div id="avoid-chips" class="chips avoid-chips" role="group" aria-label="Places to avoid"></div>
+        <div id="avoid-radius-group" class="group" hidden>
+          <label class="label radius-label" for="avoid-radius">
+            <span>At least <output id="avoid-radius-value" for="avoid-radius">1.0 km</output> away</span>
+          </label>
+          <input id="avoid-radius" type="range" min="200" max="5000" step="100" value="1000" />
+        </div>
       </section>
 
       <section class="group summary" aria-live="polite">

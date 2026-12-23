@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { makeAvoidTable } from './avoid-table-fixture'
 import { makeHexTable } from './hex-table-fixture'
 import { ALL_MATCH_COLOR, NO_MATCH_COLOR, countMatches, countMet, fillColorExpression, partialColors } from './scoring'
 
@@ -12,7 +13,10 @@ const table = makeHexTable(
     [1510, 1510, 1510, 1510, 1510, 1510, 1510, 1510],
   ],
 )
-const fourAmenities = { amenities: ['grocery', 'gym', 'coffee', 'park'] as const, radius: 500 }
+// The first hexagon is 900 m from a freeway. The second is inside an airport.
+const avoidTable = makeAvoidTable([{ freeway: 900 }, { airport: 0 }, {}])
+const noAvoid = { avoid: [], avoidRadius: 1000 } as const
+const fourAmenities = { amenities: ['grocery', 'gym', 'coffee', 'park'] as const, radius: 500, ...noAvoid }
 
 describe('countMet', () => {
   it('counts the selected amenities within the radius', () => {
@@ -21,30 +25,49 @@ describe('countMet', () => {
   })
 
   it('includes a distance equal to the radius', () => {
-    expect(countMet(table, 0, { amenities: ['park'], radius: 400 })).toBe(1)
-    expect(countMet(table, 0, { amenities: ['park'], radius: 399 })).toBe(0)
+    expect(countMet(table, 0, { amenities: ['park'], radius: 400, ...noAvoid })).toBe(1)
+    expect(countMet(table, 0, { amenities: ['park'], radius: 399, ...noAvoid })).toBe(0)
   })
 
   it('never counts the too-far code at the largest radius', () => {
-    expect(countMet(table, 2, { amenities: ['park'], radius: 1500 })).toBe(0)
+    expect(countMet(table, 2, { amenities: ['park'], radius: 1500, ...noAvoid })).toBe(0)
   })
 
   it('returns zero with no selection', () => {
-    expect(countMet(table, 0, { amenities: [], radius: 500 })).toBe(0)
+    expect(countMet(table, 0, { amenities: [], radius: 500, ...noAvoid })).toBe(0)
   })
 })
 
 describe('countMatches', () => {
   it('splits hexes into all and some', () => {
-    expect(countMatches(table, fourAmenities)).toEqual({ all: 1, some: 1 })
+    expect(countMatches(table, avoidTable, fourAmenities)).toEqual({ all: 1, some: 1 })
   })
 
   it('counts nothing with no selection', () => {
-    expect(countMatches(table, { amenities: [], radius: 500 })).toEqual({ all: 0, some: 0 })
+    expect(countMatches(table, avoidTable, { amenities: [], radius: 500, ...noAvoid })).toEqual({ all: 0, some: 0 })
   })
 
   it('counts nothing in an empty table', () => {
-    expect(countMatches(makeHexTable([], []), fourAmenities)).toEqual({ all: 0, some: 0 })
+    expect(countMatches(makeHexTable([], []), makeAvoidTable([]), fourAmenities)).toEqual({ all: 0, some: 0 })
+  })
+})
+
+describe('countMatches with avoid types', () => {
+  it('does not count a hexagon that is too close', () => {
+    expect(countMatches(table, avoidTable, { ...fourAmenities, avoid: ['freeway'] })).toEqual({ all: 0, some: 1 })
+    expect(countMatches(table, avoidTable, { ...fourAmenities, avoid: ['airport'] })).toEqual({ all: 1, some: 0 })
+    expect(countMatches(table, avoidTable, { ...fourAmenities, avoid: ['airport', 'freeway'] })).toEqual({ all: 0, some: 0 })
+  })
+
+  it('accepts a distance equal to the avoid radius', () => {
+    const selection = { ...fourAmenities, avoid: ['freeway'] as const }
+    expect(countMatches(table, avoidTable, { ...selection, avoidRadius: 900 }).all).toBe(1)
+    expect(countMatches(table, avoidTable, { ...selection, avoidRadius: 901 }).all).toBe(0)
+  })
+
+  it('counts each hexagon that passes when no amenity is selected', () => {
+    const selection = { ...fourAmenities, amenities: [], avoid: ['airport'] as const, avoidRadius: 5000 }
+    expect(countMatches(table, avoidTable, selection)).toEqual({ all: 2, some: 0 })
   })
 })
 
@@ -68,11 +91,11 @@ describe('partialColors', () => {
 
 describe('fillColorExpression', () => {
   it('is transparent with no selection', () => {
-    expect(fillColorExpression({ amenities: [], radius: 500 })).toBe(NO_MATCH_COLOR)
+    expect(fillColorExpression({ amenities: [], radius: 500, ...noAvoid })).toBe(NO_MATCH_COLOR)
   })
 
   it('uses the single term directly for one amenity', () => {
-    expect(fillColorExpression({ amenities: ['park'], radius: 500 })).toEqual([
+    expect(fillColorExpression({ amenities: ['park'], radius: 500, ...noAvoid })).toEqual([
       'match',
       ['case', ['<=', ['get', 'park'], 500], 1, 0],
       1,
@@ -84,10 +107,25 @@ describe('fillColorExpression', () => {
   })
 
   it('sums the terms and adds partial stops for many amenities', () => {
-    const expression = fillColorExpression({ amenities: ['grocery', 'gym', 'coffee'], radius: 800 })
+    const expression = fillColorExpression({ amenities: ['grocery', 'gym', 'coffee'], radius: 800, ...noAvoid })
     expect(JSON.stringify(expression)).toContain('["match",["+",')
     expect(expression).toContain(ALL_MATCH_COLOR)
     expect(expression).toContain('#cce3fd')
     expect(expression).toContain('#519ced')
+  })
+
+  it('hides the hexagons that are too close to an avoid type', () => {
+    const selection = { amenities: ['park'] as const, radius: 500, avoid: ['airport', 'school'] as const, avoidRadius: 2000 }
+    expect(fillColorExpression(selection)).toEqual([
+      'case',
+      ['any', ['<', ['get', 'avoid_airport'], 2000], ['<', ['get', 'avoid_school'], 2000]],
+      NO_MATCH_COLOR,
+      fillColorExpression({ ...selection, avoid: [] }),
+    ])
+  })
+
+  it('uses the full-match color when only avoid types are selected', () => {
+    const expression = fillColorExpression({ amenities: [], radius: 500, avoid: ['airport'], avoidRadius: 1000 })
+    expect(expression).toEqual(['case', ['any', ['<', ['get', 'avoid_airport'], 1000]], NO_MATCH_COLOR, ALL_MATCH_COLOR])
   })
 })

@@ -1,11 +1,15 @@
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
 
 import { AMENITIES, type Amenity } from './amenities'
+import { AVOID_TYPES, avoidKey, type AvoidType } from './avoid'
+import type { AvoidTable } from './avoid-binary'
 import type { HexTable } from './hex-binary'
 
 export interface Selection {
   readonly amenities: ReadonlyArray<Amenity>
   readonly radius: number
+  readonly avoid: ReadonlyArray<AvoidType>
+  readonly avoidRadius: number
 }
 
 export interface MatchCounts {
@@ -49,10 +53,23 @@ function metCounts(table: HexTable, limits: ReadonlyArray<Threshold>): Uint8Arra
   )
 }
 
-export function countMatches(table: HexTable, selection: Selection): MatchCounts {
-  const total = selection.amenities.length
-  if (total === 0) return { all: 0, some: 0 }
-  const met = metCounts(table, thresholds(table, selection))
+// A hexagon passes when its distance to each selected avoid type is at least the avoid radius.
+function clearRejected(met: Uint8Array, avoidTable: AvoidTable, selection: Selection): Uint8Array {
+  const minCode = Math.ceil(selection.avoidRadius / avoidTable.distanceStep)
+  return selection.avoid.reduce((passed, type) => {
+    const offset = AVOID_TYPES.indexOf(type) * avoidTable.count
+    return passed.map((count, index) => ((avoidTable.codes[offset + index] ?? 0) < minCode ? 0 : count))
+  }, met)
+}
+
+export function countMatches(table: HexTable, avoidTable: AvoidTable, selection: Selection): MatchCounts {
+  const amenityCount = selection.amenities.length
+  if (amenityCount === 0 && selection.avoid.length === 0) return { all: 0, some: 0 }
+  // With only avoid types selected, each hexagon that passes is a full match.
+  const total = Math.max(1, amenityCount)
+  const scores =
+    amenityCount === 0 ? new Uint8Array(table.count).fill(1) : metCounts(table, thresholds(table, selection))
+  const met = clearRejected(scores, avoidTable, selection)
   const all = met.filter((count) => count === total).length
   const some = met.filter((count) => count > 0).length - all
   return { all, some }
@@ -80,11 +97,9 @@ function metExpression(selection: Selection): ExpressionSpecification {
   return ['+', first, ...rest]
 }
 
-// The GPU scores every hex from this expression, so a change of filter needs
-// one style update and no loop over the features in JavaScript.
-export function fillColorExpression(selection: Selection): ExpressionSpecification | string {
+function amenityColorExpression(selection: Selection): ExpressionSpecification | string {
   const total = selection.amenities.length
-  if (total === 0) return NO_MATCH_COLOR
+  if (total === 0) return ALL_MATCH_COLOR
   const partialStops = partialColors(total).flatMap((color, index) => [index + 1, color])
   return [
     'match',
@@ -96,4 +111,18 @@ export function fillColorExpression(selection: Selection): ExpressionSpecificati
     ...partialStops,
     NO_MATCH_COLOR,
   ]
+}
+
+// The GPU scores every hex from this expression, so a change of filter needs
+// one style update and no loop over the features in JavaScript.
+export function fillColorExpression(selection: Selection): ExpressionSpecification | string {
+  if (selection.avoid.length === 0) {
+    return selection.amenities.length === 0 ? NO_MATCH_COLOR : amenityColorExpression(selection)
+  }
+  const tooClose = selection.avoid.map((type): ExpressionSpecification => [
+    '<',
+    ['get', avoidKey(type)],
+    selection.avoidRadius,
+  ])
+  return ['case', ['any', ...tooClose], NO_MATCH_COLOR, amenityColorExpression(selection)]
 }

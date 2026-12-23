@@ -248,7 +248,7 @@ function formatMinutes(minutes: number): string {
 
 function renderCommute(commute: CommuteState): void {
   ui.commuteState.textContent =
-    commute.workplace === null ? 'Optional' : `${COMMUTE_MODE_LABELS[commute.mode]} · ${formatMinutes(commute.maxMinutes)}`
+    commute.workplace === null ? '' : `${COMMUTE_MODE_LABELS[commute.mode]} · ${formatMinutes(commute.maxMinutes)}`
   ui.commuteOptions.hidden = commute.workplace === null
   renderSlider(ui.commuteMax, ui.commuteMaxValue, commute.maxMinutes, formatMinutes)
   ui.commuteHint.textContent = COMMUTE_MODE_HINTS[commute.mode]
@@ -273,10 +273,12 @@ function renderFilters(state: AppState, rowHandlers: AmenityListHandlers): void 
   ui.radius.value = String(selection.radius)
   renderSlider(ui.radius, ui.radiusValue, selection.radius, formatDistance)
   ui.walkHint.textContent = defaultWalkHint(selection)
-  syncChips(ui.pickerGroups, ui.pickerCount, selection.amenities)
-  ui.amenityCount.textContent = ui.pickerCount.textContent
-  syncChips(ui.avoidChips, ui.avoidCount, selection.avoid)
-  if (selection.avoid.length > 0) ui.avoidCount.textContent += ` · ${formatDistance(selection.avoidRadius)}`
+  syncChips(ui.pickerGroups, selection.amenities)
+  ui.pickerCount.textContent = `${selection.amenities.length} selected`
+  ui.amenityCount.textContent = selection.amenities.length === 0 ? '' : `(${selection.amenities.length})`
+  syncChips(ui.avoidChips, selection.avoid)
+  ui.avoidCount.textContent =
+    selection.avoid.length === 0 ? '' : `${selection.avoid.length} selected · ${formatDistance(selection.avoidRadius)}`
   ui.avoidRadiusGroup.hidden = selection.avoid.length === 0
   ui.avoidRadius.value = String(selection.avoidRadius)
   renderSlider(ui.avoidRadius, ui.avoidRadiusValue, selection.avoidRadius, formatDistance)

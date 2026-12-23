@@ -82,6 +82,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Search results — keep the selected address clear of the panel and let the zoom finish before the popup adjusts the map.
 - [x] Amenity layout — use the selected rows and grouped picker from `plans/amenities-and-sidebar.md`. Keep all 19 names on one line at desktop and phone widths, including 320 px.
 - [x] Map results — keep the summary and key closed by default. Let a button show and hide the latest results.
+- [x] Sidebar polish — reduce repeated labels and dividers. Keep active limits visible. Give Share and the coffee action separate buttons and check both dialogs on desktop and phone.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

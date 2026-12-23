@@ -33,8 +33,7 @@ export function createChips<Value extends string>(
   container.replaceChildren(...chips)
 }
 
-export function syncChips(container: HTMLElement, count: HTMLElement, selected: ReadonlyArray<string>): void {
-  count.textContent = selected.length === 0 ? 'Optional' : `${selected.length} selected`
+export function syncChips(container: HTMLElement, selected: ReadonlyArray<string>): void {
   container.querySelectorAll('.chip').forEach((chip) => {
     chip.setAttribute('aria-pressed', String(selected.includes(chip.getAttribute('data-value') ?? '')))
   })

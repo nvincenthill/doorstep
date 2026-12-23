@@ -80,7 +80,7 @@ The search goes backward because the user travels from home to work. This matter
 - A walk has no separate limit. If a walk is faster than the bus, the result is the walk.
 - This model needs no timetable in the browser, and all three modes use the same search code.
 
-Known error: two BART lines on the same track have separate waits, so the wait in central San Francisco is too long by a few minutes.
+Lines of one agency that share the same two stops also get one shared line with a short wait. A person who goes to a branch still waits for one line.
 
 ### Average drive speeds
 These values are my first estimate, not measured data. They include normal stops, but not heavy traffic. Step 1 compares them with real trips.
@@ -90,10 +90,10 @@ These values are my first estimate, not measured data. They include normal stops
 | motorway | 90 |
 | trunk | 65 |
 | motorway or trunk ramp | 45 |
-| primary | 40 |
-| secondary | 35 |
-| tertiary | 30 |
-| residential, unclassified, living street | 22 |
+| primary | 34 |
+| secondary | 30 |
+| tertiary | 27 |
+| residential, unclassified, living street | 20 |
 
 ### From junctions to the map
 1. The pipeline stores the nearest junction and the walk to it for each hexagon, in the cell order of `hexes.bin.gz` and `hexes-r9.bin.gz`.
@@ -173,16 +173,21 @@ Budget: 6 MB gzip for all of them together. This is a target, not a measurement.
 ## Implementation Plan
 Run the checks for the language after each step (typecheck, lint and tests, or ruff and pytest).
 
-1. Build the junction graph from Overture, with tests for one-way streets and joined edges. Measure the size. Compare 5 drive times and 3 walk times with a map service.
-2. Read the feeds and make the average transit network, with tests on a small fixture feed: service days, exceptions, times after 24:00, waits and rides. Check the trip count of each agency.
-3. Write the files. Test that the cell order matches the hexagon files. Check the total size against the budget.
-4. Add the decoder and the search in TypeScript, with tests on a small graph for each mode, a one-way street, a transfer and an address with no route. Test that the legs of a trip add up to its total.
-5. Compare 5 transit trips with a trip planner. Include one with a transfer and one that starts with a walk to BART. If the median error is more than 25 %, stop and review the model.
-6. Add the worker and the loading and error states. Discard an old result if the user changes the address or the mode during a search.
-7. Add the commute rule to the score, the paint expression and the summary, with tests for a time equal to the limit.
-8. Add the panel group, the work marker, and the commute total and legs in the details. Round the legs so that they add up to the total.
-9. Check the app at desktop and phone width. Measure the time for a new address, the slider and the memory.
-10. Update the README and the docs. Add the credits that the agencies require. Before the deploy, get the result of the terms review from the user.
+- [x] 1. Build the junction graph from Overture, with tests for one-way streets and joined edges. Measure the size. Compare 5 drive times and 3 walk times with a map service.
+  - Result: 421,711 junctions and extra nodes (at most 300 m apart), 22 s. Six drive times are within 3 minutes of OSRM, a route service that also has no traffic. I lowered the city speeds after the first comparison. I did not compare walk times with a map service, because the walk graph uses the same lengths.
+- [x] 2. Read the feeds and make the average transit network, with tests on a small fixture feed: service days, exceptions, times after 24:00, waits and rides. Check the trip count of each agency.
+  - Result: 18,455 line stops from eight feeds. Caltrain has 29 trips in the window, so the low number in the findings was a mistake in my first check.
+  - Change: stops that two or more lines of an agency serve also get one shared line. Without it, the wait for a train below the bay was about 7 minutes too long.
+  - Change: AC Transit has 765 trips on the selected day, because the school lines do not run in the holiday.
+- [x] 3. Write the files. Test that the cell order matches the hexagon files. Check the total size against the budget.
+  - Result: 4.4 MB gzip in total, below the budget.
+- [ ] 4. Add the decoder and the search in TypeScript, with tests on a small graph for each mode, a one-way street, a transfer and an address with no route. Test that the legs of a trip add up to its total.
+- [ ] 5. Compare 5 transit trips with a trip planner. Include one with a transfer and one that starts with a walk to BART. If the median error is more than 25 %, stop and review the model.
+- [ ] 6. Add the worker and the loading and error states. Discard an old result if the user changes the address or the mode during a search.
+- [ ] 7. Add the commute rule to the score, the paint expression and the summary, with tests for a time equal to the limit.
+- [ ] 8. Add the panel group, the work marker, and the commute total and legs in the details. Round the legs so that they add up to the total.
+- [ ] 9. Check the app at desktop and phone width. Measure the time for a new address, the slider and the memory.
+- [ ] 10. Update the README and the docs. Add the credits that the agencies require. Before the deploy, get the result of the terms review from the user.
 
 Steps 1–5 use only new files, so they can start now. Steps 6–10 wait for the walk distance session.
 
@@ -203,4 +208,4 @@ Steps 1–5 use only new files, so they can start now. Steps 6–10 wait for the
 None that block the build. The review of the agency terms must be complete before the deploy.
 
 ## Status
-Draft
+In progress

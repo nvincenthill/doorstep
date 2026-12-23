@@ -2,7 +2,7 @@
 
 **Pick the places you want near home, such as a grocery store, a gym, a coffee shop and a park. Set a walk radius. The map shows every part of the Bay Area where all of them are within reach.**
 
-Live app: _add the GitHub Pages URL after the first deploy_
+Live app: https://nvincenthill.github.io/doorstep/
 
 ## Why this idea
 When you look for a place to live, the question is rarely "is this a good neighborhood?" It is "can I walk to the things that I use every week?" Listing sites show one address at a time, and walk scores give one opaque number. This app turns the question around. You state your needs one time, and the map shows all the areas that meet them.

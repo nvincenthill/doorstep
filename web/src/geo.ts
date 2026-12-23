@@ -20,5 +20,7 @@ export function formatDistance(meters: number): string {
   if (meters < 1000) {
     return `${Math.round(meters / 10) * 10} m`
   }
-  return `${(meters / 1000).toFixed(1)} km`
+  // A 50 m slider step must stay distinct from the next 100 m mark.
+  const precision = meters % 100 === 0 ? 1 : 2
+  return `${(meters / 1000).toFixed(precision)} km`
 }

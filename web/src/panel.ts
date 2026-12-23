@@ -103,79 +103,100 @@ export function renderLegend(container: HTMLElement, selection: Selection): void
 
 type RowStatus = 'met' | 'missed' | 'too-close'
 
-function detailRow(status: RowStatus, label: string, placeText: string, distanceText: string): HTMLElement {
-  return element('li', { className: `detail-row ${status}` }, [
+const STATUS_LABELS: Record<RowStatus, string> = {
+  met: 'Meets distance rule',
+  missed: 'Outside radius',
+  'too-close': 'Too close',
+}
+
+interface Measurement {
+  readonly distance: string
+  readonly time?: string
+}
+
+function detailRow(status: RowStatus, label: string, place: string | null, measurement: Measurement): HTMLElement {
+  const row = element('li', { className: `detail-row ${status}` }, [
     element('span', {
       className: 'status-icon',
-      text: status === 'met' ? '✓' : '✕',
-      attributes: { role: 'img', 'aria-label': status },
+      attributes: { role: 'img', 'aria-label': STATUS_LABELS[status] },
     }),
-    element('span', { className: 'detail-text' }, [
-      element('span', { className: 'detail-amenity', text: label }),
-      element('span', { className: 'detail-place', text: placeText }),
-    ]),
-    element('span', { className: 'detail-distance', text: distanceText }),
+    element('span', { className: 'detail-amenity', text: label }),
+    element('span', { className: 'detail-distance', text: measurement.distance }),
   ])
+  if (place) row.append(element('span', { className: 'detail-place', text: place }))
+  if (measurement.time) row.append(element('span', { className: 'detail-time', text: measurement.time }))
+  return row
 }
 
-function avoidSection(detail: HexDetail, avoidRadius: number): ReadonlyArray<HTMLElement> {
-  if (detail.avoid.length === 0) return []
-  const text =
-    detail.tooCloseCount === 0
-      ? `Nothing to avoid within ${formatDistance(avoidRadius)}`
-      : `${detail.tooCloseCount} of ${detail.avoid.length} to avoid closer than ${formatDistance(avoidRadius)}`
-  return [
-    element('h3', { className: 'detail-subheading', text }),
-    element('ul', { className: 'detail-list' }, detail.avoid.map(avoidRow)),
-  ]
-}
-
-function walkText(detail: AmenityDetail): string {
-  if (detail.nearest === null) return ''
-  if (detail.walkDistance === null) return `over ${formatDistance(MAX_WALK_METERS)} walk`
-  return `${formatDistance(detail.walkDistance)} walk · ${walkMinutes(detail.walkDistance)} min`
+export function walkMeasurement(detail: AmenityDetail): Measurement {
+  if (detail.nearest === null) return { distance: '' }
+  if (detail.walkDistance === null) return { distance: `> ${formatDistance(MAX_WALK_METERS)}` }
+  return { distance: formatDistance(detail.walkDistance), time: `~${walkMinutes(detail.walkDistance)} min` }
 }
 
 function amenityRow(detail: AmenityDetail): HTMLElement {
   const status = detail.withinRadius ? 'met' : 'missed'
   const placeText = detail.nearest?.place.name ?? 'None in the Bay Area data'
-  return detailRow(status, AMENITY_LABELS[detail.amenity], placeText, walkText(detail))
+  return detailRow(status, AMENITY_LABELS[detail.amenity], placeText, walkMeasurement(detail))
 }
 
 function avoidDistanceText(site: AvoidSite): string {
   // The data has 50 m steps, so zero means "inside the area or next to it".
-  return site.distance === 0 ? 'under 50 m' : formatDistance(site.distance)
+  return site.distance === 0 ? '< 50 m' : formatDistance(site.distance)
 }
 
 function avoidRow(detail: AvoidDetail): HTMLElement {
   const status = detail.farEnough ? 'met' : 'too-close'
   const label = AVOID_LABELS[detail.type]
-  if (detail.site === null) return detailRow(status, label, 'None within 5 km', '')
-  return detailRow(status, label, detail.site.name ?? 'No name in the data', avoidDistanceText(detail.site))
+  if (detail.site === null) return detailRow(status, label, 'None within 5 km', { distance: '' })
+  return detailRow(status, label, detail.site.name, { distance: avoidDistanceText(detail.site) })
 }
 
-function nearestSection(detail: HexDetail, avoidRadius: number): ReadonlyArray<HTMLElement> {
-  if (detail.amenities.length + detail.avoid.length === 0) return []
-  return [
-    element('p', { className: 'muted', text: 'Walk distances are the median of the addresses in this hexagon.' }),
-    element('ul', { className: 'detail-list' }, detail.amenities.map(amenityRow)),
-    ...avoidSection(detail, avoidRadius),
-  ]
+function detailGroup(title: string, rule: string, matched: number, rows: ReadonlyArray<HTMLElement>): HTMLElement {
+  const score = element('span', { className: 'detail-score', text: `${matched}/${rows.length}` })
+  score.style.setProperty('--share', `${(matched / rows.length) * 100}%`)
+  const header = element('h2', {
+    className: 'detail-header',
+    attributes: { 'aria-label': `${title}. ${matched} of ${rows.length} meet the rule. ${rule}.` },
+  }, [
+    score,
+    element('span', { text: title }),
+    element('span', { className: 'detail-rule', text: rule }),
+  ])
+  return element('section', { className: 'detail-group' }, [header, element('ul', { className: 'detail-list' }, rows)])
+}
+
+function amenitySection(detail: HexDetail, radius: number): ReadonlyArray<HTMLElement> {
+  if (detail.amenities.length === 0) return []
+  const rule = `Median walk up to ${formatDistance(radius)}`
+  const group = detailGroup('Amenities', rule, detail.metCount, detail.amenities.map(amenityRow))
+  group.append(element('p', {
+    className: 'detail-note',
+    text: 'Names show the nearest place in a straight line from the hexagon center.',
+  }))
+  return [group]
+}
+
+function avoidSection(detail: HexDetail, radius: number): ReadonlyArray<HTMLElement> {
+  if (detail.avoid.length === 0) return []
+  const rule = `At least ${formatDistance(radius)} away`
+  const farEnough = detail.avoid.length - detail.tooCloseCount
+  return [detailGroup('Places to avoid', rule, farEnough, detail.avoid.map(avoidRow))]
 }
 
 function listingLink(text: string, href: string): HTMLElement {
   return element('a', { className: 'listing-link', text, attributes: { href, target: '_blank', rel: 'noreferrer' } })
 }
 
-function listingSection(cell: string): ReadonlyArray<HTMLElement> {
+function listingSection(cell: string): HTMLElement {
   const bounds = cellBounds(cell)
-  return [
-    element('h3', { className: 'detail-subheading', text: 'Homes near this hexagon on Zillow' }),
+  return element('section', { className: 'detail-listings' }, [
+    element('h2', { text: 'Nearby homes on Zillow' }),
     element('div', { className: 'listing-links' }, [
       listingLink('For rent', zillowUrl(bounds, 'rent')),
       listingLink('For sale', zillowUrl(bounds, 'sale')),
     ]),
-  ]
+  ])
 }
 
 export function renderDetail(
@@ -191,21 +212,14 @@ export function renderDetail(
   }
   const closeButton = element('button', {
     className: 'close',
-    text: '×',
     attributes: { type: 'button', 'aria-label': 'Close details' },
   })
   closeButton.addEventListener('click', onClose)
-  const heading =
-    detail.amenities.length === 0
-      ? 'This hexagon'
-      : `${detail.metCount} of ${detail.amenities.length} within ${formatDistance(selection.radius)}`
   container.replaceChildren(
-    element('div', { className: 'detail-header' }, [
-      element('h2', { text: heading }),
-      closeButton,
-    ]),
-    ...nearestSection(detail, selection.avoidRadius),
-    ...listingSection(detail.cell),
+    closeButton,
+    ...amenitySection(detail, selection.radius),
+    ...avoidSection(detail, selection.avoidRadius),
+    listingSection(detail.cell),
   )
   container.hidden = false
 }

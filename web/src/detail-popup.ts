@@ -30,13 +30,17 @@ export function showDetailPopup(map: MapLibreMap, popup: Popup, detail: HTMLElem
   if (!popup.isOpen()) popup.addTo(map)
 }
 
-export function bottomOverflow(popupBottom: number, mapBottom: number): number {
-  return Math.max(0, popupBottom + EDGE_MARGIN - mapBottom)
+type VerticalBounds = Pick<DOMRectReadOnly, 'top' | 'bottom'>
+
+export function verticalOverflow(popup: VerticalBounds, map: VerticalBounds): number {
+  if (popup.top < map.top + EDGE_MARGIN) return popup.top - map.top - EDGE_MARGIN
+  // Leave the map credit visible below the last row of links.
+  const creditHeight = 24
+  return Math.max(0, popup.bottom + EDGE_MARGIN + creditHeight - map.bottom)
 }
 
 // MapLibre selects the side of the popup, but on a short screen neither the top nor the bottom has space.
 export function panPopupIntoView(map: MapLibreMap, popup: Popup): void {
-  const popupBottom = popup.getElement().getBoundingClientRect().bottom
-  const overflow = bottomOverflow(popupBottom, map.getContainer().getBoundingClientRect().bottom)
-  if (overflow > 0) map.panBy([0, overflow])
+  const overflow = verticalOverflow(popup.getElement().getBoundingClientRect(), map.getContainer().getBoundingClientRect())
+  if (overflow !== 0) map.panBy([0, overflow])
 }

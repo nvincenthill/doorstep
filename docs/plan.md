@@ -7,6 +7,7 @@ Show a person which parts of the SF Bay Area put all the amenities that they sel
 - The user selects one or more amenity types from a fixed list.
 - The user can also select places to avoid from a fixed list, with a separate minimum distance (200–5000 m, 1000 m by default). See `plans/avoid-places.md`.
 - The user sets a radius with a slider (200–1500 m, 500 m by default).
+- The popup and the phone panel use the same layout. Each group shows how many types meet its distance rule.
 - The map shows a hex heat map. Hexes that meet all the selected amenities are bright. Hexes that meet only some of them are dim, in steps.
 - The map updates in less than 100 ms after a change to a toggle or to the radius.
 - A click on a hex shows the nearest place of each selected type, with its name and its straight-line distance.
@@ -68,6 +69,8 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Slice 7: Design polish and performance — layout at phone width, empty and loading states, a check of the data size and load time — done when: the first load is less than 3 s on a fast connection and the layout works at 375 px width.
 - [x] Slice 9: Places to avoid — a second row of chips and a distance slider remove the hexagons that are too close — done when: tests pass, and the map, the summary and the detail panel use the avoid rule in a browser at desktop and phone width.
 - [x] Slice 10: Zillow links — a selected hexagon shows links to homes for rent and for sale on Zillow — done when: tests pass, and both links open the Zillow URL for the hexagon at desktop and phone width.
+- [x] Popup design — separate the two distance rules, keep full place names visible and put estimates below distances. Check mixed, single and empty selections on desktop and phone.
+- [ ] Sidebar design — group each slider with its filters. Use clear results, a map key and a short explanation. Check both layouts and keep the data credit visible.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

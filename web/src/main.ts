@@ -85,6 +85,8 @@ const ui = {
 function placeDetail(context: AppContext, selectedCell: string | null): void {
   if (selectedCell !== null && popupLayout.matches) {
     showDetailPopup(context.map, context.detailPopup, ui.detail, selectedCell)
+    // A new filter can add rows while the popup stays open.
+    panPopupIntoView(context.map, context.detailPopup)
     return
   }
   context.detailPopup.remove()
@@ -93,7 +95,7 @@ function placeDetail(context: AppContext, selectedCell: string | null): void {
 
 function revealDetail(context: AppContext): void {
   if (context.detailPopup.isOpen()) {
-    panPopupIntoView(context.map, context.detailPopup)
+    ui.detail.parentElement?.scrollTo(0, 0)
     return
   }
   // On a phone the details sit below the fold of the bottom sheet, so bring them into view.
@@ -145,6 +147,9 @@ function startApp(context: AppContext, initial: AppState): void {
   )
   onHexClick(context.map, (cell) => update({ ...state, selectedCell: cell }, () => revealDetail(context)))
   popupLayout.addEventListener('change', () => update(state))
+  context.map.on('resize', () => {
+    if (context.detailPopup.isOpen()) panPopupIntoView(context.map, context.detailPopup)
+  })
   render(context, state, update)
 }
 

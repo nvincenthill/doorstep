@@ -35,3 +35,6 @@
 - 2026-12-23 12:38 — The Zillow URL format is not official, and nobody has confirmed it in a real browser yet. Only `web/src/zillow.ts` contains the format, so a change is small.
 - 2026-12-23 12:41 — The hexagon details now show in a popup on the map on desktop, because the user asked for it. Below 868 px, the popup does not fit next to the sidebar, so the details stay in the panel.
 - 2026-12-23 12:50 — Walk distance replaces straight-line distance for amenities: the hex value is the median walk of its addresses on a graph of the Overture road segments. The panel uses the same value as the map. The place name stays the nearest place in a straight line, because a median has no single place. Avoid places stay straight-line.
+- 2026-12-23 12:52 — Each popup group counts the types that pass its rule. Place names wrap and time estimates sit below distances so the values align.
+- 2026-12-23 12:52 — Keep 10 m steps above 1 km so two distances on opposite sides of a limit do not look equal.
+- 2026-12-23 12:52 — The popup moves when filters add rows or the window shrinks so the links stay accessible. Verified in Chromium at 1280, 1024, 375 and 320 px.

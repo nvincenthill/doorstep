@@ -22,6 +22,13 @@ describe('formatDistance', () => {
     expect(formatDistance(999)).toBe('1000 m')
     expect(formatDistance(1000)).toBe('1.0 km')
   })
+
+  it('keeps the distance steps on both sides of a radius above 1 km', () => {
+    expect(formatDistance(1040)).toBe('1.04 km')
+    expect(formatDistance(1050)).toBe('1.05 km')
+    expect(formatDistance(1060)).toBe('1.06 km')
+    expect(formatDistance(1100)).toBe('1.1 km')
+  })
 })
 
 describe('walkMinutes', () => {

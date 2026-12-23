@@ -1,0 +1,17 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+coverage/
+.env
+.env.*
+.DS_Store
+.claude/settings.local.json
+
+
+# The build/ rule above also matches the /build skill. Keep the skill tracked.
+!.claude/skills/build/

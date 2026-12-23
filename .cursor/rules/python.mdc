@@ -1,0 +1,10 @@
+---
+description: Python code quality rules
+globs: **/*.py
+alwaysApply: false
+---
+
+When editing Python, follow every rule file in `.claude/rules/python/`:
+@.claude/rules/python/modern-style.md
+@.claude/rules/python/use-fstrings.md
+@.claude/rules/python/check-and-test.md

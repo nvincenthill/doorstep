@@ -1,0 +1,20 @@
+---
+description: TypeScript code quality rules
+globs: **/*.ts,**/*.tsx,**/*.mts,**/*.cts
+alwaysApply: false
+---
+
+When editing TypeScript, follow every rule file in `.claude/rules/typescript/`:
+@.claude/rules/typescript/no-any.md
+@.claude/rules/typescript/no-as-assertions.md
+@.claude/rules/typescript/no-let.md
+@.claude/rules/typescript/no-nested-ternary.md
+@.claude/rules/typescript/prefer-spread.md
+@.claude/rules/typescript/prefer-flex-gap.md
+@.claude/rules/typescript/function-prop-types.md
+@.claude/rules/typescript/file-naming.md
+@.claude/rules/typescript/general-code-quality.md
+@.claude/rules/typescript/check-existing-utilities.md
+@.claude/rules/typescript/package-manager.md
+@.claude/rules/typescript/compile-and-lint.md
+@.claude/rules/typescript/run-tests-after-edits.md

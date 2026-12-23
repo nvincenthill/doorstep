@@ -1,0 +1,10 @@
+---
+description: Core agent instructions and workflow for this repo
+alwaysApply: true
+---
+
+Follow @AGENTS.md — it is the shared source of truth for Claude Code and Cursor.
+
+Always-on rules: @.claude/rules/zero-tolerance-rule-violations.md, @.claude/rules/comment-style.md, and @.claude/rules/simplified-technical-english.md
+
+Keep `docs/plan.md` and `docs/log.md` current — they are how work is handed off between tools.

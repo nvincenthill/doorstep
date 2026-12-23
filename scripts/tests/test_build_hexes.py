@@ -1,36 +1,65 @@
 import h3
 import numpy as np
+import shapely
 
 from amenities import AMENITY_TYPES
-from build_hexes import TOO_FAR_CODE, distance_codes, encode_hexes
+from build_hexes import encode_hexes, hex_codes, walk_codes
+from build_network import build_network
+from geo import METERS_PER_DEGREE_LAT
+from walk import TOO_FAR_CODE
 
 MISSION_LAT, MISSION_LON = 37.7599, -122.4148
 COFFEE = AMENITY_TYPES.index("coffee")
+GROCERY = AMENITY_TYPES.index("grocery")
+DEG = 1 / METERS_PER_DEGREE_LAT
 
 
 def mission_cell() -> str:
     return h3.latlng_to_cell(MISSION_LAT, MISSION_LON, 10)
 
 
-def test_codes_have_one_row_for_each_amenity() -> None:
-    cell = mission_cell()
-    lat, lon = h3.cell_to_latlng(cell)
-    codes = distance_codes([cell], [("Cafe At Center", "coffee", lon, lat)])
+def street_network():
+    """One street north from the Mission cell center, 300 m long."""
+    lat, lon = h3.cell_to_latlng(mission_cell())
+    line = shapely.LineString([(lon, lat), (lon, lat + 300 * DEG)])
+    rows = [("residential", False, ["a", "b"], [0.0, 1.0], shapely.to_wkb(line))]
+    return build_network(rows), lat, lon
+
+
+def test_walk_codes_have_one_row_for_each_amenity() -> None:
+    network, lat, lon = street_network()
+    places = [("Cafe", "coffee", lon, lat + 200 * DEG)]
+    [codes] = walk_codes(network, places, [np.array([[lon, lat]])])
     assert codes.shape == (len(AMENITY_TYPES), 1)
-    assert codes[COFFEE, 0] == 0
+    assert codes[COFFEE, 0] == 20
+    assert codes[GROCERY, 0] == TOO_FAR_CODE
 
 
-def test_codes_use_ten_meter_steps() -> None:
-    cell = mission_cell()
-    lat, lon = h3.cell_to_latlng(cell)
-    # About 111 m north of the center.
-    codes = distance_codes([cell], [("Cafe", "coffee", lon, lat + 0.001)])
-    assert codes[COFFEE, 0] == 11
+def test_walk_codes_for_several_point_sets() -> None:
+    network, lat, lon = street_network()
+    places = [("Cafe", "coffee", lon, lat)]
+    near, far = walk_codes(
+        network,
+        places,
+        [np.array([[lon, lat]]), np.array([[lon, lat + 100 * DEG]] * 2)],
+    )
+    assert near[COFFEE].tolist() == [0]
+    assert far[COFFEE].tolist() == [10, 10]
 
 
-def test_missing_amenity_gets_the_too_far_code() -> None:
-    codes = distance_codes([mission_cell()], [])
-    assert codes[:, 0].tolist() == [TOO_FAR_CODE] * len(AMENITY_TYPES)
+def test_hex_codes_use_the_address_median() -> None:
+    address_cells = np.array([0, 0, 0, -1])
+    address_codes = np.array([[5, 50, 9, 0]], dtype=np.uint8)
+    center_codes = np.array([[70, 80]], dtype=np.uint8)
+    result = hex_codes(address_cells, address_codes, center_codes)
+    assert result.tolist() == [[9, 80]]
+
+
+def test_hex_codes_with_no_addresses_keep_the_centers() -> None:
+    center_codes = np.array([[1, 2], [3, 4]], dtype=np.uint8)
+    no_cells = np.zeros(0, dtype=np.int64)
+    no_codes = np.zeros((2, 0), dtype=np.uint8)
+    assert hex_codes(no_cells, no_codes, center_codes).tolist() == [[1, 2], [3, 4]]
 
 
 def test_encode_layout_round_trips() -> None:

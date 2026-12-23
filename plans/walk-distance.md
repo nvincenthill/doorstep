@@ -40,8 +40,12 @@
   - Too far (more than 1500 m): grocery 1.7 %, coffee 0.7 %, park 0.1 %, rail 22.5 % (the Richmond and the Sunset have no rail station in the data).
   - 3000 24th St: grocery 70 m (63 m straight), park 219 m (156 m), BART 24th St 653 m (608 m). 500 Divisadero St: park 174 m (106 m), grocery 106 m (67 m).
   - Change: the graph has a node every 25 m along each street, and points snap to the nearest node. This is simpler than a snap to an edge position, and the error is at most 12.5 m.
-- [ ] 2. Full graph and node distances, with pytest tests on a small fixture graph (split, snap, Dijkstra, limit).
-- [ ] 3. Hex files with walk distances, then `build_avoid.py` again. The app works unchanged.
+- [x] 2. Full graph and node distances, with pytest tests on a small fixture graph (split, snap, Dijkstra, limit).
+  - Result: 1.24M segments, 7.84M nodes, 99.1 % in the main part. Query 14 s, graph 50 s, peak memory 4.9 GB.
+- [x] 3. Hex files with walk distances, then `build_avoid.py` again. The app works unchanged.
+  - Result: the full build takes 126 s and 5.0 GB peak memory. The cell order is the same, so the avoid files did not change. Gzip size: 1.76 MB (66 m) and 0.34 MB (175 m), smaller than before.
+  - Walk ÷ straight line, median 1.4 to 1.6. The share of 66 m hexes within 500 m of a grocery store went from 23.1 % to 11.1 %.
+  - Change: the panel must also use the walk distance, or it disagrees with the map. It now reads the walk distance from the hex table. The place name stays the nearest place in a straight line.
 - [ ] 4. Address chunks and the street index, with a format test that Python and TypeScript agree on.
 - [ ] 5. Address dots and the address detail panel, with avoid distances and Zillow links.
 - [ ] 6. Address search.

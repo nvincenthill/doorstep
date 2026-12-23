@@ -34,3 +34,4 @@
 - 2026-12-23 12:38 — Slice 10 done: links to Zillow, not listings in the app. Zillow has no open listings API, and the app has no backend. The links use the rectangle around the hexagon with no margin.
 - 2026-12-23 12:38 — The Zillow URL format is not official, and nobody has confirmed it in a real browser yet. Only `web/src/zillow.ts` contains the format, so a change is small.
 - 2026-12-23 12:41 — The hexagon details now show in a popup on the map on desktop, because the user asked for it. Below 868 px, the popup does not fit next to the sidebar, so the details stay in the panel.
+- 2026-12-23 12:50 — Walk distance replaces straight-line distance for amenities: the hex value is the median walk of its addresses on a graph of the Overture road segments. The panel uses the same value as the map. The place name stays the nearest place in a straight line, because a median has no single place. Avoid places stay straight-line.

@@ -4,6 +4,7 @@ import type { AvoidSite } from './avoid-binary'
 import { element } from './dom'
 import { formatDistance, walkMinutes } from './geo'
 import type { AmenityDetail, AvoidDetail, HexDetail } from './hex-detail'
+import { MAX_WALK_METERS } from './hex-binary'
 import { cellBounds } from './hex-viewport'
 import { ALL_MATCH_COLOR, partialColors, type MatchCounts, type Selection } from './scoring'
 import { zillowUrl } from './zillow'
@@ -129,14 +130,16 @@ function avoidSection(detail: HexDetail, avoidRadius: number): ReadonlyArray<HTM
   ]
 }
 
+function walkText(detail: AmenityDetail): string {
+  if (detail.nearest === null) return ''
+  if (detail.walkDistance === null) return `over ${formatDistance(MAX_WALK_METERS)} walk`
+  return `${formatDistance(detail.walkDistance)} walk · ${walkMinutes(detail.walkDistance)} min`
+}
+
 function amenityRow(detail: AmenityDetail): HTMLElement {
   const status = detail.withinRadius ? 'met' : 'missed'
   const placeText = detail.nearest?.place.name ?? 'None in the Bay Area data'
-  const distanceText =
-    detail.nearest === null
-      ? ''
-      : `${formatDistance(detail.nearest.distance)} · ${walkMinutes(detail.nearest.distance)} min`
-  return detailRow(status, AMENITY_LABELS[detail.amenity], placeText, distanceText)
+  return detailRow(status, AMENITY_LABELS[detail.amenity], placeText, walkText(detail))
 }
 
 function avoidDistanceText(site: AvoidSite): string {
@@ -154,7 +157,7 @@ function avoidRow(detail: AvoidDetail): HTMLElement {
 function nearestSection(detail: HexDetail, avoidRadius: number): ReadonlyArray<HTMLElement> {
   if (detail.amenities.length + detail.avoid.length === 0) return []
   return [
-    element('p', { className: 'muted', text: 'Nearest of each, from the center of this hexagon.' }),
+    element('p', { className: 'muted', text: 'Walk distances are the median of the addresses in this hexagon.' }),
     element('ul', { className: 'detail-list' }, detail.amenities.map(amenityRow)),
     ...avoidSection(detail, avoidRadius),
   ]

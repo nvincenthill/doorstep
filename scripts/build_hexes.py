@@ -5,7 +5,9 @@ import h3
 import numpy as np
 
 from amenities import AMENITY_TYPES
-from geo import nearest_distances
+from build_network import Network, build_network, query_segments
+from geo import project
+from network import distances_from_sources
 from overture import (
     BAY_AREA_BBOX,
     DATA_DIR,
@@ -13,6 +15,14 @@ from overture import (
     bbox_where_clause,
     connect,
     theme_path,
+)
+from walk import (
+    DISTANCE_STEP_METERS,
+    MAX_RADIUS_METERS,
+    TOO_FAR_CODE,
+    cell_positions,
+    median_by_cell,
+    meters_to_codes,
 )
 
 # Resolution 10 (edge of about 66 m) is the detail grid. Resolution 9 (about
@@ -23,18 +33,17 @@ OVERVIEW_RESOLUTION = 9
 # The detail file keeps its original name, so files aligned to its cell order
 # stay valid.
 OUTPUT_NAMES = {DETAIL_RESOLUTION: "hexes", OVERVIEW_RESOLUTION: "hexes-r9"}
-MAX_RADIUS_METERS = 1500
-# One byte for each distance: 10 m steps up to 1500 m, and one code past the
-# largest radius for "too far". The ±5 m error is small next to a 66 m hex.
-DISTANCE_STEP_METERS = 10
-TOO_FAR_CODE = MAX_RADIUS_METERS // DISTANCE_STEP_METERS + 1
-
 Place = tuple[str, str, float, float]
 
 
-def query_building_cells() -> dict[int, list[str]]:
+def h3_connection():
     connection = connect()
     connection.sql("INSTALL h3 FROM community; LOAD h3;")
+    return connection
+
+
+def query_building_cells() -> dict[int, list[str]]:
+    connection = h3_connection()
     buildings = theme_path("buildings", "building")
     query = f"""
         WITH centroids AS (
@@ -61,21 +70,59 @@ def cell_centers(cells: list[str]) -> np.ndarray:
     return np.array([(lon, lat) for lat, lon in centers]).reshape(-1, 2)
 
 
-def distance_codes(cells: list[str], places: list[Place]) -> np.ndarray:
-    origins = cell_centers(cells)
-    cap = TOO_FAR_CODE * DISTANCE_STEP_METERS
-    columns = [
-        nearest_distances(
-            origins,
-            np.array(
-                [(lon, lat) for _, kind, lon, lat in places if kind == amenity]
-            ).reshape(-1, 2),
-            cap,
+def query_addresses() -> dict[str, np.ndarray]:
+    """Each distinct address point, with its cell at both resolutions."""
+    addresses = theme_path("addresses", "address")
+    query = f"""
+        SELECT DISTINCT
+            ST_X(geometry) AS lon,
+            ST_Y(geometry) AS lat,
+            h3_latlng_to_cell(ST_Y(geometry), ST_X(geometry), {DETAIL_RESOLUTION})
+                AS cell_{DETAIL_RESOLUTION},
+            h3_latlng_to_cell(ST_Y(geometry), ST_X(geometry), {OVERVIEW_RESOLUTION})
+                AS cell_{OVERVIEW_RESOLUTION}
+        FROM read_parquet('{addresses}', hive_partitioning = 1)
+        WHERE {bbox_where_clause(BAY_AREA_BBOX)}
+        ORDER BY cell_{DETAIL_RESOLUTION}, lon, lat
+    """
+    return h3_connection().sql(query).fetchnumpy()
+
+
+def place_points(places: list[Place], amenity: str) -> np.ndarray:
+    points = [(lon, lat) for _, kind, lon, lat in places if kind == amenity]
+    return np.array(points).reshape(-1, 2)
+
+
+def walk_codes(
+    network: Network, places: list[Place], point_sets: list[np.ndarray]
+) -> list[np.ndarray]:
+    """Walk distance codes (one row for each amenity) for each set of points."""
+    snaps = [network.snapper.snap(project(points)) for points in point_sets]
+    rows: list[list[np.ndarray]] = [[] for _ in point_sets]
+    for amenity in AMENITY_TYPES:
+        place_distance, place_nodes = network.snapper.snap(
+            project(place_points(places, amenity))
         )
-        for amenity in AMENITY_TYPES
-    ]
-    meters = np.array(columns).reshape(len(AMENITY_TYPES), len(cells))
-    return np.rint(meters / DISTANCE_STEP_METERS).astype(np.uint8)
+        node_distance = distances_from_sources(
+            network.graph, place_distance, place_nodes, MAX_RADIUS_METERS
+        )
+        for row, (snap_distance, nodes) in zip(rows, snaps, strict=True):
+            row.append(meters_to_codes(snap_distance + node_distance[nodes]))
+    return [np.array(row).reshape(len(AMENITY_TYPES), -1) for row in rows]
+
+
+def hex_codes(
+    address_cells: np.ndarray, address_codes: np.ndarray, center_codes: np.ndarray
+) -> np.ndarray:
+    """The median address code in each hex, or the center code with no address."""
+    inside = address_cells >= 0
+    result = center_codes.copy()
+    for amenity, codes in enumerate(address_codes):
+        medians, has_address = median_by_cell(
+            address_cells[inside], codes[inside], center_codes.shape[1]
+        )
+        result[amenity, has_address] = medians[has_address]
+    return result
 
 
 def encode_hexes(cells: list[str], codes: np.ndarray) -> bytes:
@@ -87,8 +134,8 @@ def encode_hexes(cells: list[str], codes: np.ndarray) -> bytes:
     return low.tobytes() + high.tobytes() + codes.astype(np.uint8).tobytes()
 
 
-def write_resolution(resolution: int, cells: list[str], places: list[Place]) -> None:
-    payload = encode_hexes(cells, distance_codes(cells, places))
+def write_resolution(resolution: int, cells: list[str], codes: np.ndarray) -> None:
+    payload = encode_hexes(cells, codes)
     # Static hosts such as GitHub Pages do not compress binary files, so ship it
     # compressed. mtime=0 keeps the output the same from one run to the next.
     compressed = gzip.compress(payload, compresslevel=9, mtime=0)
@@ -97,6 +144,7 @@ def write_resolution(resolution: int, cells: list[str], places: list[Place]) -> 
     meta = {
         "release": OVERTURE_RELEASE,
         "resolution": resolution,
+        "distance": "walk",
         "amenities": list(AMENITY_TYPES),
         "count": len(cells),
         "distanceStep": DISTANCE_STEP_METERS,
@@ -112,8 +160,23 @@ def write_resolution(resolution: int, cells: list[str], places: list[Place]) -> 
 def main() -> None:
     places_file = json.loads((DATA_DIR / "places.json").read_text())
     places = [tuple(place) for place in places_file["places"]]
-    for resolution, cells in query_building_cells().items():
-        write_resolution(resolution, cells, places)
+    cells = query_building_cells()
+    addresses = query_addresses()
+    network = build_network(query_segments(BAY_AREA_BBOX))
+    address_points = np.column_stack((addresses["lon"], addresses["lat"]))
+    resolutions = list(cells)
+    address_codes, *center_codes = walk_codes(
+        network,
+        places,
+        [address_points, *(cell_centers(cells[r]) for r in resolutions)],
+    )
+    for resolution, centers in zip(resolutions, center_codes, strict=True):
+        sorted_ids = np.array([h3.str_to_int(c) for c in cells[resolution]], np.uint64)
+        address_cells = cell_positions(
+            addresses[f"cell_{resolution}"].astype(np.uint64), sorted_ids
+        )
+        codes = hex_codes(address_cells, address_codes, centers)
+        write_resolution(resolution, cells[resolution], codes)
 
 
 if __name__ == "__main__":

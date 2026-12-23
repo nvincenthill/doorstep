@@ -72,7 +72,7 @@ describe.each([
   ['hexes', 10],
   ['hexes-r9', 9],
 ])('the generated data file %s', (name, resolution) => {
-  it('decodes, and Palo Alto University Ave is about 500 m from Caltrain', async () => {
+  it('decodes, and Palo Alto University Ave is a 500 to 900 m walk from Caltrain', async () => {
     const dataDir = new URL('../public/data/', import.meta.url)
     const fileMeta = parseHexMeta(JSON.parse(readFileSync(new URL(`${name}.json`, dataDir), 'utf8')))
     const bytes = await gunzipIfNeeded(new Uint8Array(readFileSync(new URL(`${name}.bin.gz`, dataDir))))
@@ -81,7 +81,8 @@ describe.each([
     expect(table.cells).toHaveLength(fileMeta.count)
     const index = table.cells.indexOf(latLngToCell(37.4457, -122.1617, resolution))
     const transit = distanceAt(table, AMENITIES.indexOf('transit'), index)
-    expect(transit).toBeGreaterThan(400)
-    expect(transit).toBeLessThan(600)
+    // About 510 m in a straight line, and longer on the streets.
+    expect(transit).toBeGreaterThan(500)
+    expect(transit).toBeLessThan(900)
   })
 })

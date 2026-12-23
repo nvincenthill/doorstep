@@ -20,13 +20,15 @@ Overture Maps is a good fit for this. Its `places` theme has consistent categori
 ## How it works
 ```
 Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──► web/public/data/places.json       (30k places)
-                         ──DuckDB──► scripts/build_hexes.py    ──► web/public/data/hexes.bin.gz     (382k 66 m hexes)
+   segments + addresses ─DuckDB──► scripts/build_hexes.py    ──► web/public/data/hexes.bin.gz     (382k 66 m hexes)
                                                                ──► web/public/data/hexes-r9.bin.gz  (92k 175 m hexes)
                          ──DuckDB──► scripts/build_avoid.py    ──► web/public/data/avoid*.bin.gz    (distances to places to avoid)
                                                                          │
                                        static site (Vite + MapLibre) ◄───┘
 ```
-- **Precompute, then compare.** For each H3 hexagon that contains at least one building, the pipeline stores the distance to the nearest place of each amenity type. In the browser, a filter is only `distance <= radius` for each selected type.
+- **Precompute, then compare.** For each H3 hexagon that contains at least one building, the pipeline stores the walk distance to the nearest place of each amenity type. In the browser, a filter is only `distance <= radius` for each selected type.
+- **Walk distance on the street network.** The pipeline builds a graph from the 1.2M walkable Overture road segments (all classes except motorways, and no segments that deny foot access), with a node every 25 m. For each amenity type, one Dijkstra run from all its places at the same time gives the walk distance to every node, up to 1500 m. This takes about 2 minutes for the whole Bay Area.
+- **Each address counts.** The pipeline snaps each of the 3.5M Overture address points to the street and gets its walk distance. The value of a hexagon is the median of its addresses: at least half of the addresses in the hexagon are at that distance or nearer. A hexagon with no addresses uses its center.
 - **Two grids.** The main grid is H3 resolution 10 (edge of about 66 m, 382k hexagons). When you zoom out, the map draws resolution 9 (about 175 m, 92k hexagons). At that zoom a 66 m hexagon is only a few pixels wide, and 382k polygons would need about 950 MB of browser memory. From zoom 13, the map draws 66 m hexagons for the visible area only. The summary always uses the 66 m data.
 - **Compact data.** Each hexagon is 16 bytes: an 8-byte H3 id and one byte for each amenity, in 10 m steps. The file is gzipped by the pipeline, because GitHub Pages does not compress binary files. The amenity data is 2.9 MB gzip in total, and the avoid data adds 2.2 MB.
 - **Distance to the edge, not to a point.** A large airport is not a point. For the places to avoid, the pipeline measures to the edge of the shape in the Overture `base` and `transportation` themes. Schools and bars are points. The browser does not have the shapes, so each hexagon also stores the name of the nearest site.
@@ -34,8 +36,9 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
 - **No backend and no keys.** The basemap is OpenFreeMap. The site runs on GitHub Pages for free.
 
 ## Key trade-offs and cuts
-- **Straight-line distance, not walk distance.** 500 m across a freeway or a hill is not 500 m on foot. Walk distance on the Overture road network is the obvious next step, but it changes the pipeline from a KD-tree query to a graph search for each hex.
-- **Hex center, not each address.** Distances are measured from the center of the hexagon, so the error is up to about 66 m (175 m on the zoomed-out grid). Results for each address would be more precise, but the data would be many times larger.
+- **Walk distance has gaps.** A walk is only as good as the road data. A missing footpath makes a place look farther than it is. A large park is one point, so the walk ends at that point, not at the nearest gate. On average, a walk is about 1.5 times the straight-line distance, so about half as many hexagons are within 500 m as with a straight line.
+- **The panel names the nearest place in a straight line.** The walk distance of a hexagon is a median over its addresses, so no single place owns it. The name is the nearest place in a straight line, and it is usually the same place.
+- **Places to avoid use a straight line.** Noise and smell from a freeway or an airport do not follow the streets.
 - **The category mapping is a judgment call.** It is in `scripts/amenities.py`, and it has tests. Two findings from the real data:
   - Trader Joe's and Whole Foods are mostly tagged `specialty_foods_store`. Because of this, grocery stores also use a brand allowlist inside the food store category.
   - Overture tags freight railroads and rail yards as `train_station`, so the pipeline removes them by name. Overture has no bus stops, so "transit" means rail stations only (BART, Caltrain, Muni Metro, VTA, ACE, Capitol Corridor).

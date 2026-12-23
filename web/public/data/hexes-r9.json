@@ -1,6 +1,7 @@
 {
   "release": "2026-12-16.0",
   "resolution": 9,
+  "distance": "walk",
   "amenities": [
     "grocery",
     "gym",

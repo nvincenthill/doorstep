@@ -18,26 +18,42 @@ const places: Place[] = [
   { name: 'Far Gym', amenity: 'gym', lon: center.lon, lat: center.lat + 0.02 },
 ]
 const placesByAmenity = groupPlacesByAmenity(places)
-const row = AMENITIES.map(() => 0)
+// Walk distances in AMENITIES order: grocery, gym, coffee, park, pharmacy, school, transit, library.
+const walk = [0, 1510, 450, 0, 0, 0, 0, 1510]
 const grids: HexGrid[] = [
-  { hexes: makeHexTable([overviewCell], [row]), avoid: makeAvoidTable([{ airport: 2000 }]) },
-  { hexes: makeHexTable([cell], [row]), avoid: makeAvoidTable([{ airport: 950, freeway: 1000 }]) },
+  { hexes: makeHexTable([overviewCell], [AMENITIES.map(() => 0)]), avoid: makeAvoidTable([{ airport: 2000 }]) },
+  { hexes: makeHexTable([cell], [walk]), avoid: makeAvoidTable([{ airport: 950, freeway: 1000 }]) },
 ]
 const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000 }
 
 describe('describeHex', () => {
-  it('reports the nearest place and whether it is within the radius', () => {
+  it('reports the nearest place and whether its walk distance is within the radius', () => {
     const detail = describeHex(cell, grids, { ...empty, amenities: ['coffee', 'gym'] }, placesByAmenity)
     expect(detail.metCount).toBe(1)
-    expect(detail.amenities.map((row) => [row.amenity, row.nearest?.place.name, row.withinRadius])).toEqual([
-      ['coffee', 'Close Cafe', true],
-      ['gym', 'Far Gym', false],
+    expect(
+      detail.amenities.map((row) => [row.amenity, row.nearest?.place.name, row.walkDistance, row.withinRadius]),
+    ).toEqual([
+      ['coffee', 'Close Cafe', 450, true],
+      ['gym', 'Far Gym', null, false],
     ])
+  })
+
+  it('uses the walk distance, not the straight line, at the edge of the radius', () => {
+    const detail = describeHex(cell, grids, { ...empty, amenities: ['coffee'], radius: 400 }, placesByAmenity)
+    // Close Cafe is about 111 m away in a straight line, but 450 m on foot.
+    expect(detail.amenities[0]?.withinRadius).toBe(false)
+  })
+
+  it('has no walk distance for a hexagon that is in no grid', () => {
+    const outside = latLngToCell(38.5, -122.5, 10)
+    const detail = describeHex(outside, grids, { ...empty, amenities: ['coffee'] }, placesByAmenity)
+    expect(detail.amenities[0]?.walkDistance).toBeNull()
+    expect(detail.avoid).toEqual([])
   })
 
   it('handles an amenity with no places', () => {
     const detail = describeHex(cell, grids, { ...empty, amenities: ['library'] }, placesByAmenity)
-    expect(detail.amenities).toEqual([{ amenity: 'library', nearest: null, withinRadius: false }])
+    expect(detail.amenities).toEqual([{ amenity: 'library', nearest: null, walkDistance: null, withinRadius: false }])
     expect(detail.metCount).toBe(0)
   })
 

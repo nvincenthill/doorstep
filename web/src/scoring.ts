@@ -4,7 +4,7 @@ import { AMENITIES, type Amenity } from './amenities'
 import { AVOID_TYPES, avoidKey, type AvoidType } from './avoid'
 import type { AvoidTable } from './avoid-binary'
 import type { HexTable } from './hex-binary'
-import { themeColor } from './theme'
+import { themeValue } from './theme'
 
 export interface Selection {
   readonly amenities: ReadonlyArray<Amenity>
@@ -25,15 +25,16 @@ export interface MatchColor {
 
 // Full matches have the most contrast with the basemap in each theme.
 const PARTIAL_RAMP: ReadonlyArray<MatchColor> = [
-  { light: '#cce3fd', dark: '#304b72' },
-  { light: '#b6d5f8', dark: '#365d92' },
-  { light: '#9dc8f7', dark: '#3870b1' },
-  { light: '#84b9f3', dark: '#3686cf' },
-  { light: '#6aabf1', dark: '#3c99e6' },
-  { light: '#519ced', dark: '#51abfb' },
+  { light: '#cce3fd', dark: '#3666b3' },
+  { light: '#b6d5f8', dark: '#3673c1' },
+  { light: '#9dc8f7', dark: '#3680ce' },
+  { light: '#90c0f5', dark: '#388edc' },
+  { light: '#84b9f3', dark: '#449ce8' },
+  { light: '#6aabf1', dark: '#50a9f5' },
+  { light: '#519ced', dark: '#69bbff' },
 ]
-export const ALL_MATCH_COLOR: MatchColor = { light: '#0e3d7e', dark: '#9aeaff' }
-const fullColor = themeColor(ALL_MATCH_COLOR.light, ALL_MATCH_COLOR.dark)
+export const ALL_MATCH_COLOR: MatchColor = { light: '#007343', dark: '#4af39a' }
+const fullColor = themeValue(ALL_MATCH_COLOR.light, ALL_MATCH_COLOR.dark)
 export const NO_MATCH_COLOR = 'rgba(0, 0, 0, 0)'
 
 interface Threshold {
@@ -113,7 +114,7 @@ function metExpression(selection: Selection): ExpressionSpecification {
 function amenityColorExpression(selection: Selection): ExpressionSpecification | string {
   const total = selection.amenities.length
   if (total === 0) return fullColor
-  const partialStops = partialColors(total).flatMap((color, index) => [index + 1, themeColor(color.light, color.dark)])
+  const partialStops = partialColors(total).flatMap((color, index) => [index + 1, themeValue(color.light, color.dark)])
   return [
     'match',
     metExpression(selection),

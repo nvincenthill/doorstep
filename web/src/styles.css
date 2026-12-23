@@ -537,10 +537,14 @@ input[type='range']::-moz-range-thumb {
   height: 44px;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--card) 80%, transparent 84%),
-    conic-gradient(var(--accent) var(--share), var(--track-color) 0);
+    conic-gradient(currentColor var(--share), var(--track-color) 0);
   color: var(--accent);
   font-size: 14px;
   letter-spacing: -0.03em;
+}
+
+.detail-score.complete {
+  color: var(--met);
 }
 
 .detail-rule,

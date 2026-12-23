@@ -159,6 +159,7 @@ function avoidRow(detail: AvoidDetail): HTMLElement {
 
 function detailGroup(title: string, rule: string, matched: number, rows: ReadonlyArray<HTMLElement>): HTMLElement {
   const score = element('span', { className: 'detail-score', text: `${matched}/${rows.length}` })
+  if (matched === rows.length) score.classList.add('complete')
   score.style.setProperty('--share', `${(matched / rows.length) * 100}%`)
   const header = element('h2', {
     className: 'detail-header',

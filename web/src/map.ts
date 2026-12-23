@@ -7,7 +7,7 @@ import type { AddressProperties } from './address-features'
 import type { LonLat } from './hex-detail'
 import { cellPolygon, type HexProperties } from './hex-features'
 import type { Bounds } from './hex-viewport'
-import { loadTheme, setupTheme, themeColor, themedLayer } from './theme'
+import { loadTheme, setupTheme, themeValue, themedLayer } from './theme'
 
 const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
 const OVERVIEW_SOURCE = 'hexes-overview'
@@ -21,7 +21,7 @@ const ADDRESS_SOURCE = 'addresses'
 const ADDRESS_LAYER = 'addresses'
 const ADDRESS_SELECTED_SOURCE = 'address-selected'
 const ADDRESS_SELECTED_LAYER = 'address-selected'
-const SELECTED_COLOR = themeColor('#111827', '#fff')
+const SELECTED_COLOR = themeValue('#111827', '#fff')
 
 // MapLibre 6 finds its worker next to its own module file. After Vite bundles
 // the library, that file does not exist, so give MapLibre the emitted URL.
@@ -87,6 +87,9 @@ function fillLayer(
         'interpolate',
         ['linear'],
         ['zoom'],
+        // Small matches need more contrast at city scale. Let streets show through at close range.
+        10,
+        themeValue(HEX_OPACITY, 0.9),
         ADDRESS_ZOOM - 0.5,
         HEX_OPACITY,
         ADDRESS_ZOOM + 0.5,
@@ -134,7 +137,7 @@ function addAddressLayers(map: MapLibreMap, fillColor: ExpressionSpecification |
     paint: {
       'circle-color': fillColor,
       'circle-radius': ['interpolate', ['linear'], ['zoom'], ADDRESS_ZOOM, 3, 18, 7],
-      'circle-stroke-color': themeColor('#6b7280', '#93a6bd'),
+      'circle-stroke-color': themeValue('#6b7280', '#93a6bd'),
       'circle-stroke-width': 0.75,
     },
   })

@@ -1,7 +1,7 @@
 import type { LayerSpecification } from '@maplibre/maplibre-gl-style-spec'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { loadTheme, saveTheme, themeColor, themedLayer } from './theme'
+import { loadTheme, saveTheme, themeValue, themedLayer } from './theme'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -32,7 +32,7 @@ describe('themedLayer', () => {
     const layer = themedLayer({
       id: 'water', type: 'fill', source: 'base', paint: { 'fill-color': '#ddd', 'fill-opacity': 0.5 },
     })
-    expect(layer.paint).toEqual({ 'fill-color': themeColor('#ddd', '#101a29'), 'fill-opacity': 0.5 })
+    expect(layer.paint).toEqual({ 'fill-color': themeValue('#ddd', '#080f1c'), 'fill-opacity': 0.5 })
   })
 
   it('leaves a fill with no color alone', () => {
@@ -45,9 +45,17 @@ describe('themedLayer', () => {
       id: 'label_city', type: 'symbol', source: 'base', paint: { 'text-color': '#000', 'text-halo-color': '#fff' },
     })
     expect(city.paint).toEqual({
-      'text-color': themeColor('#000', '#f1f5fc'),
-      'text-halo-color': themeColor('#fff', '#101926'),
+      'text-color': themeValue('#000', '#f1f5fc'),
+      'text-halo-width': themeValue(0, 1.5),
+      'text-halo-blur': themeValue(0, 0.25),
+      'text-halo-color': themeValue('#fff', '#0b1220'),
     })
+  })
+
+  it('keeps boundaries quieter than the main roads', () => {
+    const line: LayerSpecification = { id: 'boundary_3', type: 'line', source: 'base', paint: { 'line-color': '#aaa' } }
+    expect(themedLayer(line).paint).toEqual({ 'line-color': themeValue('#aaa', 'rgba(138, 167, 200, 0.16)') })
+    expect(themedLayer({ ...line, id: 'highway_major_inner' }).paint).toEqual({ 'line-color': themeValue('#aaa', '#475468') })
   })
 
   it('preserves symbols that have no text color', () => {

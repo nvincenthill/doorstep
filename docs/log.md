@@ -43,3 +43,5 @@
 - 2026-12-23 12:59 — Reuse the amenity icons in the popup so a person can find the same type in both views. The check or cross shows the result.
 - 2026-12-23 13:06 — Start in dark mode and save the choice in local storage. Use MapLibre global state so a theme change keeps the same map, filters and popup. Checked both themes with a hexagon and an address.
 - 2026-12-23 13:06 — The user confirmed that the Zillow links are good, so the URL format stays as it is.
+- 2026-12-23 13:09 — Use green for a full match on the map, in the key and on each complete popup score. Keep the steps of blue for partial matches.
+- 2026-12-23 13:09 — Darker water, fainter roads and stronger label outlines keep small matches visible at Bay Area scale. The fill fades at street scale. Checked both themes at zoom levels 9 to 17 in Chromium.

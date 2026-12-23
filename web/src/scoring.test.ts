@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { makeAvoidTable } from './avoid-table-fixture'
 import { makeHexTable } from './hex-table-fixture'
 import { ALL_MATCH_COLOR, NO_MATCH_COLOR, countMatches, countMet, fillColorExpression, partialColors } from './scoring'
-import { themeColor } from './theme'
+import { themeValue } from './theme'
 
-const fullColor = themeColor(ALL_MATCH_COLOR.light, ALL_MATCH_COLOR.dark)
+const fullColor = themeValue(ALL_MATCH_COLOR.light, ALL_MATCH_COLOR.dark)
 
 // Order: grocery, gym, coffee, park, pharmacy, school, transit, library
 const table = makeHexTable(
@@ -80,6 +80,13 @@ describe('partialColors', () => {
     expect(partialColors(8)).toHaveLength(7)
   })
 
+  it('distinguishes every partial score and the full match at maximum selection', () => {
+    const colors = [...partialColors(8), ALL_MATCH_COLOR]
+    expect(new Set(colors.map((color) => color.light)).size).toBe(8)
+    expect(new Set(colors.map((color) => color.dark)).size).toBe(8)
+    expect(ALL_MATCH_COLOR).toEqual({ light: '#007343', dark: '#4af39a' })
+  })
+
   it('gives no partial colors for one amenity', () => {
     expect(partialColors(1)).toEqual([])
     expect(partialColors(0)).toEqual([])
@@ -87,8 +94,8 @@ describe('partialColors', () => {
 
   it('increases contrast in both themes', () => {
     const colors = partialColors(4)
-    expect(colors[0]).toEqual({ light: '#cce3fd', dark: '#304b72' })
-    expect(colors[colors.length - 1]).toEqual({ light: '#519ced', dark: '#51abfb' })
+    expect(colors[0]).toEqual({ light: '#cce3fd', dark: '#3666b3' })
+    expect(colors[colors.length - 1]).toEqual({ light: '#519ced', dark: '#69bbff' })
   })
 })
 
@@ -113,8 +120,8 @@ describe('fillColorExpression', () => {
     const expression = fillColorExpression({ amenities: ['grocery', 'gym', 'coffee'], radius: 800, ...noAvoid })
     expect(JSON.stringify(expression)).toContain('["match",["+",')
     expect(expression).toContainEqual(fullColor)
-    expect(expression).toContainEqual(themeColor('#cce3fd', '#304b72'))
-    expect(expression).toContainEqual(themeColor('#519ced', '#51abfb'))
+    expect(expression).toContainEqual(themeValue('#cce3fd', '#3666b3'))
+    expect(expression).toContainEqual(themeValue('#519ced', '#69bbff'))
   })
 
   it('hides the hexagons that are too close to an avoid type', () => {

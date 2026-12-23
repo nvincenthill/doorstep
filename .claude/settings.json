@@ -18,7 +18,6 @@
       "Bash(grep:*)"
     ],
     "deny": [
-      "Bash(git push:*)",
       "Bash(npm:*)",
       "Bash(npx:*)",
       "Bash(yarn:*)"

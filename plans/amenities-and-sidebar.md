@@ -53,9 +53,12 @@
   - The "Add" sheet and the info sheet are native `<dialog>` elements (focus stays inside, Escape closes). On a phone they fill the screen.
   - Change from the plan: on a phone the summary is not sticky. It goes first, under the header, because a sticky summary covered most of the short bottom sheet.
   - The Overture credit is now also in the map credit line, because the footer moved into the info sheet.
-- [ ] 5. The selection in the URL, with tests for the parse and the write.
+- [x] 5. The selection in the URL, with tests for the parse and the write.
+  - `url-state.ts`: `selectionToHash` and `selectionFromHash`. A bad part of a link falls back to its default, and the good parts stay. A place to avoid wins over its paired amenity. The work address is never in the URL.
+  - Checked in a browser: a link opens its rows, own limits and the avoid section, and four changes added no history steps.
+  - A change of only the `#` part in an open tab does not apply the new link. A new tab or a reload does.
 - [ ] 6. A check at desktop and phone width in both themes, then the README and the docs.
 
 
 ## Status
-In progress: steps 1 to 4 are committed. Next is the selection in the URL (step 5).
+In progress: steps 1 to 5 are committed. Next is the final check and the docs (step 6).

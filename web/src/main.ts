@@ -63,6 +63,7 @@ import { groupPlacesByAmenity, type PlacesByAmenity } from './nearest'
 import { createChips, renderDetail, renderSlider, renderSummary, syncChips } from './panel'
 import { fillColorExpression, hasFilter, summarize, type Selection } from './scoring'
 import { selectAmenity, selectAvoidType, setAmenityRadius } from './selection'
+import { selectionFromHash, selectionToHash, type UrlLimits } from './url-state'
 
 type Selected =
   | { readonly kind: 'hex'; readonly cell: string }
@@ -255,6 +256,7 @@ function renderFilters(state: AppState, rowHandlers: AmenityListHandlers): void 
   }
   ui.amenityEmpty.hidden = selection.amenities.length > 0
   ui.radiusGroup.hidden = selection.amenities.length === 0
+  ui.radius.value = String(selection.radius)
   renderSlider(ui.radius, ui.radiusValue, selection.radius, formatDistance)
   ui.walkHint.textContent = defaultWalkHint(selection)
   syncChips(ui.pickerGroups, ui.pickerCount, selection.amenities)
@@ -262,8 +264,32 @@ function renderFilters(state: AppState, rowHandlers: AmenityListHandlers): void 
   syncChips(ui.avoidChips, ui.avoidCount, selection.avoid)
   if (selection.avoid.length > 0) ui.avoidCount.textContent += ` · ${formatDistance(selection.avoidRadius)}`
   ui.avoidRadiusGroup.hidden = selection.avoid.length === 0
+  ui.avoidRadius.value = String(selection.avoidRadius)
   renderSlider(ui.avoidRadius, ui.avoidRadiusValue, selection.avoidRadius, formatDistance)
   renderCommute(state.commute)
+  writeHash(selection)
+}
+
+// replaceState, not pushState: each slider step would otherwise add a step to the back button.
+function writeHash(selection: Selection): void {
+  const hash = `#${selectionToHash(selection)}`
+  if (window.location.hash !== hash) window.history.replaceState(null, '', hash)
+}
+
+function rangeOf(input: HTMLInputElement): UrlLimits['radius'] {
+  return { min: Number(input.min), max: Number(input.max) }
+}
+
+function initialSelection(): Selection {
+  const fallback = {
+    amenities: DEFAULT_AMENITIES,
+    radius: Number(ui.radius.value),
+    radiusOverrides: {},
+    avoid: [],
+    avoidRadius: Number(ui.avoidRadius.value),
+  }
+  const limits = { radius: rangeOf(ui.radius), avoidRadius: rangeOf(ui.avoidRadius) }
+  return { ...selectionFromHash(window.location.hash, fallback, limits), maxCommute: null }
 }
 
 function sliderRange(input: HTMLInputElement): SliderRange {
@@ -547,14 +573,7 @@ async function loadData(): Promise<AppData> {
 async function main(): Promise<void> {
   const [map, data] = await Promise.all([createMap(requireElement('map', HTMLDivElement)), loadData()])
   const initial: AppState = {
-    selection: {
-      amenities: DEFAULT_AMENITIES,
-      radius: Number(ui.radius.value),
-      radiusOverrides: {},
-      avoid: [],
-      avoidRadius: Number(ui.avoidRadius.value),
-      maxCommute: null,
-    },
+    selection: initialSelection(),
     commute: {
       workplace: null,
       mode: DEFAULT_COMMUTE_MODE,
@@ -567,6 +586,8 @@ async function main(): Promise<void> {
     places: new Map(),
     openAmenity: null,
   }
+  // A shared link with places to avoid opens that section, so the filter is not hidden.
+  ui.avoidSection.open = initial.selection.avoid.length > 0
   const overviewHexes = hexFeatureCollection(data.overview.hexes, data.overview.avoid, allIndexes(data.overview.hexes))
   addHexLayers(map, overviewHexes, fillColorExpression(initial.selection))
   ui.release.textContent = `· ${data.detail.hexes.release}`

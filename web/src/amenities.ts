@@ -57,7 +57,7 @@ export const AMENITY_GROUPS: ReadonlyArray<AmenityGroup> = [
   { title: 'Going out', amenities: ['restaurant', 'coffee', 'bar', 'movie_theater'] },
 ]
 
-export const DEFAULT_AMENITIES: ReadonlyArray<Amenity> = ['grocery', 'gym', 'coffee', 'park']
+export const DEFAULT_AMENITIES: ReadonlyArray<Amenity> = ['grocery', 'park', 'gym', 'coffee']
 
 export function isAmenity(value: unknown): value is Amenity {
   return AMENITIES.some((amenity) => amenity === value)

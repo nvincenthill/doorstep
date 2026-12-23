@@ -43,7 +43,7 @@ def to_amenity_places(rows: list[PlaceRow]) -> list[Place]:
     for name, confidence, status, category, taxonomy, brand, lon, lat in rows:
         if not is_usable_place(confidence, status):
             continue
-        amenity = classify_place(category, taxonomy, brand)
+        amenity = classify_place(category, taxonomy, brand, name)
         if amenity is None:
             continue
         places.append(

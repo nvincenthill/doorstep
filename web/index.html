@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Find where in the SF Bay Area a grocery store, gym, coffee shop and park are all within a short walk." />
+    <title>Livable Radius — SF Bay Area</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%230e3d7e'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="map" aria-label="Map of the SF Bay Area"></div>
+    <aside class="panel" aria-label="Filters">
+      <header class="panel-header">
+        <h1>Livable Radius</h1>
+        <p class="muted">Find where in the Bay Area everything you need is a short walk away.</p>
+      </header>
+
+      <section class="group">
+        <h2 class="label">I want to live near</h2>
+        <div id="amenity-chips" class="chips" role="group" aria-label="Amenities"></div>
+      </section>
+
+      <section class="group">
+        <label class="label radius-label" for="radius">
+          <span>Within <output id="radius-value" for="radius">500 m</output></span>
+          <span id="walk-hint" class="muted">about a 6 min walk</span>
+        </label>
+        <input id="radius" type="range" min="200" max="1500" step="50" value="500" />
+      </section>
+
+      <section class="group summary" aria-live="polite">
+        <p id="summary-headline" class="summary-headline">Loading…</p>
+        <p id="summary-detail" class="muted"></p>
+        <div id="legend" class="legend"></div>
+      </section>
+
+      <section id="detail" class="group detail" hidden aria-live="polite"></section>
+
+      <footer class="footnote muted">
+        Click a hexagon for the nearest places. Distances are straight-line from the center of each 175 m hexagon.
+        Data: <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a>
+        <span id="release"></span>.
+      </footer>
+    </aside>
+    <div id="status" class="status" role="status">Loading the Bay Area…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

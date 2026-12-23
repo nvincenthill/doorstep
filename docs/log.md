@@ -10,3 +10,9 @@
 - 2026-12-23 12:02 — Slice 1 done: 30,540 amenity places (grocery 4,304; transit 574 is the smallest set). The classification runs in Python, not SQL, so that tests can cover it.
 - 2026-12-23 12:10 — Slice 2 done: 91,991 hexes, hexes.json is 5.3 MB raw and 1.0 MB gzip. Spot checks match: Palo Alto University Ave is 514 m from Caltrain, Point Reyes has no rail, and Mt Diablo summit has only a park.
 - 2026-12-23 12:10 — Commit the generated data files, because the static site serves them directly and they are small.
+- 2026-12-23 12:25 — Slices 3–5 done in one commit, because the map, the filters and the detail panel share one render loop. A headless Chromium check shows: ready in 3.0 s, slider update in 13 ms, 447 km² meets all 4 amenities at 500 m.
+- 2026-12-23 12:25 — The GPU scores each hex from one MapLibre `match` expression, so a filter change is one `setPaintProperty` call and no loop over 92k features in JavaScript.
+- 2026-12-23 12:25 — Pinned TypeScript 6, because typescript-eslint does not support TypeScript 7 yet.
+- 2026-12-23 12:25 — MapLibre 6 needs `setWorkerUrl` with the URL that Vite emits. Without it, the map never loads after a build.
+- 2026-12-23 12:25 — Excluded freight railroads, rail yards and tourist railways from rail stations (30 places). Overture tags them as `train_station`.
+- 2026-12-23 12:25 — Lighter ramp (steps 100–350) for partial matches, so the step-700 full matches stand out.

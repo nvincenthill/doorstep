@@ -59,9 +59,9 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 
 - [x] Slice 1: Place extraction — `extract_places.py` writes `places.json` for the Bay Area with the category mapping — done when: the script runs, it prints a plausible count for each amenity type, and the pytest tests for the mapping pass.
 - [x] Slice 2: Hex precompute — `build_hexes.py` writes `hexes.json` with the nearest distance for each type — done when: the script runs, the hex count and the file size are recorded in `docs/log.md`, a spot check of 3 known locations gives correct distances, and the pytest tests pass.
-- [ ] Slice 3: Map shell — Vite + TS + MapLibre app that loads `hexes.json` and draws all the hexes on the OpenFreeMap basemap — done when: typecheck, lint and tests pass, and the map shows the hexes in a browser.
-- [ ] Slice 4: Filters — amenity toggles and a radius slider drive the hex style through a paint expression, with a legend — done when: the Vitest tests for scoring pass, and a toggle or slider change updates the map in less than 100 ms in the browser.
-- [ ] Slice 5: Hex details — a click on a hex shows the nearest place of each selected type, with the name and the distance — done when: the Vitest tests for the nearest-place lookup pass, and a click on a hex in SF shows correct places.
+- [x] Slice 3: Map shell — Vite + TS + MapLibre app that loads `hexes.json` and draws all the hexes on the OpenFreeMap basemap — done when: typecheck, lint and tests pass, and the map shows the hexes in a browser.
+- [x] Slice 4: Filters — amenity toggles and a radius slider drive the hex style through a paint expression, with a legend — done when: the Vitest tests for scoring pass, and a toggle or slider change updates the map in less than 100 ms in the browser.
+- [x] Slice 5: Hex details — a click on a hex shows the nearest place of each selected type, with the name and the distance — done when: the Vitest tests for the nearest-place lookup pass, and a click on a hex in SF shows correct places.
 - [ ] Slice 6: Deploy and README — build, deploy to a free static host, and write the README — done when: the public URL loads and works in a new browser profile.
 - [ ] Slice 7: Design polish and performance — layout at phone width, empty and loading states, a check of the data size and load time — done when: the first load is less than 3 s on a fast connection and the layout works at 375 px width.
 

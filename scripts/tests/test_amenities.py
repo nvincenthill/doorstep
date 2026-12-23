@@ -70,3 +70,18 @@ def test_usable_place_excludes_closed() -> None:
     assert is_usable_place(0.9, None)
     assert is_usable_place(0.9, "temporarily_closed")
     assert not is_usable_place(0.9, "permanently_closed")
+
+
+def test_freight_rail_is_not_a_station() -> None:
+    for name in [
+        "Union Pacific Railroad Company",
+        "BNSF Richmond Yard",
+        "Niles Canyon Railway",
+        "Union Pacific Benicia Railyard",
+    ]:
+        assert classify_place("train_station", "train_station", None, name) is None
+
+
+def test_real_stations_are_kept() -> None:
+    for name in ["Glen Park", "Daly City BART station", "Ashby", "Palo Alto", None]:
+        assert classify_place("train_station", "train_station", None, name) == "transit"

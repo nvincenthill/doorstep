@@ -1,3 +1,5 @@
+import re
+
 AMENITY_TYPES: tuple[str, ...] = (
     "grocery",
     "gym",
@@ -33,6 +35,14 @@ GROCERY_BRANDS = {
     "Berkeley Bowl",
 }
 
+# Overture tags freight railroads, rail yards and tourist railways as train
+# stations. A resident cannot commute from any of them.
+NOT_A_STATION = re.compile(
+    r"railroad|railway|rail ?yard|\byard\b|bnsf|union pacific"
+    r"|trolley barn|monorail|tunnel",
+    re.IGNORECASE,
+)
+
 BASIC_CATEGORY_TO_AMENITY = {
     "gym": "gym",
     "fitness_studio": "gym",
@@ -67,13 +77,23 @@ def is_grocery(
     return basic_category == "food_and_beverage_store" and brand in GROCERY_BRANDS
 
 
+def is_station_name(name: str | None) -> bool:
+    return name is None or NOT_A_STATION.search(name) is None
+
+
 def classify_place(
-    basic_category: str | None, taxonomy_primary: str | None, brand: str | None
+    basic_category: str | None,
+    taxonomy_primary: str | None,
+    brand: str | None,
+    name: str | None = None,
 ) -> str | None:
     if is_grocery(basic_category, taxonomy_primary, brand):
         return "grocery"
     if taxonomy_primary in TAXONOMY_TO_AMENITY:
-        return TAXONOMY_TO_AMENITY[taxonomy_primary]
+        amenity = TAXONOMY_TO_AMENITY[taxonomy_primary]
+        if amenity == "transit" and not is_station_name(name):
+            return None
+        return amenity
     if basic_category in BASIC_CATEGORY_TO_AMENITY:
         return BASIC_CATEGORY_TO_AMENITY[basic_category]
     return None

@@ -21,3 +21,4 @@
 - 2026-12-23 12:12 — Kept the data credit visible on phones, because the ODbL licence of the Overture buildings data requires attribution.
 - 2026-12-23 12:12 — A tap on a hexagon scrolls the details into view, because on a phone they are below the fold of the bottom sheet.
 - 2026-12-23 12:14 — Renamed the app from Livable Radius to Doorstep. The user chose the name.
+- 2026-12-23 12:17 — Slice 6 done: deployed to https://nvincenthill.github.io/doorstep/ through GitHub Actions. A headless check of the live URL shows the same behavior as the local build (ready in 3.2 s).

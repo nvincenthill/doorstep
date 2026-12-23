@@ -42,3 +42,4 @@
 - 2026-12-23 12:57 — Address chunks by H3 resolution-6 cell (798 files, 31 MB gzip in total), loaded only when needed. An address takes its avoid distances from its 66 m hex, because a separate search adds 40 % to the files for a change smaller than the 50 m avoid step.
 - 2026-12-23 12:59 — Reuse the amenity icons in the popup so a person can find the same type in both views. The check or cross shows the result.
 - 2026-12-23 13:06 — Start in dark mode and save the choice in local storage. Use MapLibre global state so a theme change keeps the same map, filters and popup. Checked both themes with a hexagon and an address.
+- 2026-12-23 13:06 — The user confirmed that the Zillow links are good, so the URL format stays as it is.

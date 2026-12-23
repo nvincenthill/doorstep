@@ -36,7 +36,7 @@ selected cell ──cellBounds──► Bounds ──zillowUrl(bounds, listingTy
 - **One module for the URL.** The Zillow URL format is not official and can change. Only `web/src/zillow.ts` knows it.
 - **Exact rectangle.** The bounds have no margin, because the user asked for homes in the hexagon. The label says "near", because the rectangle is larger than the hexagon.
 
-### URL format (to confirm in step 1)
+### URL format
 `https://www.zillow.com/homes/for_rent/?searchQueryState=<encoded JSON>`, or `for_sale` in the path. The JSON is:
 ```json
 { "isMapVisible": true, "mapBounds": { "west": -122.431, "east": -122.429, "south": 37.759, "north": 37.761 } }
@@ -69,7 +69,7 @@ The signature of `renderDetail` does not change because of this plan.
 
 ## Implementation Plan
 - [x] 1. Make sure that the avoid-places work and the grid change are committed.
-- [ ] 2. Open a rent URL and a sale URL by hand in a normal browser, for one hexagon of each size in San Francisco. Confirm the map area and the listing type. If a URL fails, copy the format from the Zillow address bar and update this plan.
+- [x] 2. Open a rent URL and a sale URL by hand in a normal browser, for one hexagon of each size in San Francisco. Confirm the map area and the listing type. If a URL fails, copy the format from the Zillow address bar and update this plan.
 - [x] 3. Add `cellBounds` with tests: all the corners are inside the bounds, the bounds touch the corners, and both resolutions work.
 - [x] 4. Add `zillow.ts` with tests: the path for each listing type, and a decoded `searchQueryState` that has the same bounds as the input.
 - [x] 5. Run typecheck, lint and tests.
@@ -81,16 +81,12 @@ The signature of `renderDetail` does not change because of this plan.
 ## Assumptions
 - The user replied "proceed" to the list of questions. Thus all the recommendations apply.
 - Links that open Zillow are sufficient. Doorstep does not show the listings.
-- Zillow accepts `mapBounds` with no region or search term. The source is third-party documents, and nobody has tested it for this plan. Step 2 tests it.
+- Zillow accepts `mapBounds` with no region or search term. The source is third-party documents. The user confirmed that the links work.
 - Many small hexagons will have no listings. The user can zoom out on the Zillow map.
 - The "Rent prices" non-goal in `docs/plan.md` stays, because Doorstep only links to Zillow.
 
-## Open Questions
-- Does Zillow keep a very small map area (about 150 m), or does it zoom out? Step 2 gives the answer.
-- Does the rent URL also need a `filterState` value in the JSON? Step 2 gives the answer.
-
 ## Status
-Done, except step 2. The user told us to add the links but did not report a result for the four test URLs. Thus nobody has confirmed the Zillow URL format in a real browser.
+Done. The user confirmed that the Zillow links are good.
 
 ## Summary
 - `zillow.ts` builds the URL, and `cellBounds` gives the rectangle around a hexagon.

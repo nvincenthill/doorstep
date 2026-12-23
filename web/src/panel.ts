@@ -16,6 +16,7 @@ export function createChips<Value extends string>(
   labels: Readonly<Record<Value, string>>,
   values: ReadonlyArray<Value>,
   onToggle: (value: Value) => void,
+  icon?: (value: Value) => SVGSVGElement,
 ): void {
   const chips = values.map((value) => {
     const chip = element('button', {
@@ -23,56 +24,40 @@ export function createChips<Value extends string>(
       text: labels[value],
       attributes: { type: 'button', 'aria-pressed': 'false', 'data-value': value },
     })
+    if (icon) chip.prepend(icon(value))
     chip.addEventListener('click', () => onToggle(value))
     return chip
   })
   container.replaceChildren(...chips)
 }
 
-export function syncChips(container: HTMLElement, selected: ReadonlyArray<string>): void {
+export function syncChips(container: HTMLElement, count: HTMLElement, selected: ReadonlyArray<string>): void {
+  count.textContent = selected.length === 0 ? 'Optional' : `${selected.length} selected`
   Array.from(container.children).forEach((chip) => {
     chip.setAttribute('aria-pressed', String(selected.includes(chip.getAttribute('data-value') ?? '')))
   })
 }
 
-export function renderRadius(valueOutput: HTMLElement, walkHint: HTMLElement, radius: number): void {
-  valueOutput.textContent = formatDistance(radius)
-  walkHint.textContent = `about a ${walkMinutes(radius)} min walk`
-}
-
-export function renderAvoidRadius(group: HTMLElement, valueOutput: HTMLElement, selection: Selection): void {
-  // With no avoid type selected, the slider does nothing, so do not show it.
-  group.hidden = selection.avoid.length === 0
-  valueOutput.textContent = formatDistance(selection.avoidRadius)
+export function renderRadius(input: HTMLInputElement, output: HTMLElement, radius: number): void {
+  const min = Number(input.min)
+  const share = (radius - min) / (Number(input.max) - min)
+  input.style.setProperty('--share', `${share * 100}%`)
+  const distance = formatDistance(radius)
+  input.setAttribute('aria-valuetext', distance)
+  output.textContent = distance
 }
 
 export function summaryHeadline(counts: MatchCounts, selection: Selection, hexAreaKm2: number): string {
-  const wanted = selection.amenities.length
-  const avoided = selection.avoid.length
-  if (wanted === 0 && avoided === 0) return 'Select at least one place.'
-  if (counts.all === 0 && avoided > 0) return 'No area passes. Try a shorter distance to avoid, or fewer places.'
-  if (counts.all === 0) return 'No area has all of these. Try a larger radius or fewer amenities.'
-  const area = `${numberFormat.format(Math.round(counts.all * hexAreaKm2))} km²`
-  if (wanted === 0) return `${area} is far enough away`
-  if (avoided === 0) return `${area} has all ${wanted}`
-  return `${area} has all ${wanted} and avoids ${avoided}`
+  if (selection.amenities.length + selection.avoid.length === 0) return 'Select at least one place.'
+  if (counts.all === 0) return 'No full matches'
+  const area = Math.round(counts.all * hexAreaKm2)
+  return area === 0 ? '< 1 km²' : `${numberFormat.format(area)} km²`
 }
 
-function summaryDetail(counts: MatchCounts, selection: Selection): string {
-  const full = `${numberFormat.format(counts.all)} hexagons match fully`
-  if (selection.amenities.length > 0) return `${full} · ${numberFormat.format(counts.some)} partly`
-  return selection.avoid.length > 0 ? full : ''
-}
-
-export function renderSummary(
-  headline: HTMLElement,
-  detail: HTMLElement,
-  counts: MatchCounts,
-  selection: Selection,
-  hexAreaKm2: number,
-): void {
-  headline.textContent = summaryHeadline(counts, selection, hexAreaKm2)
-  detail.textContent = summaryDetail(counts, selection)
+export function summaryHint(counts: MatchCounts, selection: Selection): string {
+  if (counts.all > 0) return ''
+  if (selection.avoid.length > 0) return 'Try a shorter minimum distance or fewer filters.'
+  return selection.amenities.length > 0 ? 'Try a longer walk or fewer amenities.' : ''
 }
 
 function swatch(color: string): HTMLElement {
@@ -81,24 +66,36 @@ function swatch(color: string): HTMLElement {
   return node
 }
 
-function fullMatchLabel(selectedCount: number): string {
-  if (selectedCount === 0) return 'Far enough away'
-  return selectedCount === 1 ? 'Within radius' : `All ${selectedCount}`
+function legendItem(colors: ReadonlyArray<string>, label: string, count: number): HTMLElement {
+  const unit = count === 1 ? 'hexagon' : 'hexagons'
+  return element('div', { className: 'legend-item' }, [
+    element('span', { className: 'swatch-row' }, colors.map(swatch)),
+    element('span', { text: label }),
+    element('span', { className: 'legend-count', text: `${numberFormat.format(count)} ${unit}` }),
+  ])
 }
 
-export function renderLegend(container: HTMLElement, selection: Selection): void {
-  const selectedCount = selection.amenities.length
-  const partial = partialColors(selectedCount)
-  const allItem = element('span', { className: 'legend-item' }, [
-    swatch(ALL_MATCH_COLOR),
-    element('span', { text: fullMatchLabel(selectedCount) }),
-  ])
-  const partialItem = element('span', { className: 'legend-item' }, [
-    element('span', { className: 'swatch-row' }, [...partial].reverse().map(swatch)),
-    element('span', { text: 'Some' }),
-  ])
-  container.replaceChildren(...(partial.length > 0 ? [allItem, partialItem] : [allItem]))
-  container.hidden = selectedCount === 0 && selection.avoid.length === 0
+export function renderSummary(
+  headline: HTMLElement,
+  hint: HTMLElement,
+  legend: HTMLElement,
+  counts: MatchCounts,
+  selection: Selection,
+  hexAreaKm2: number,
+): void {
+  const text = summaryHeadline(counts, selection, hexAreaKm2)
+  if (counts.all > 0) {
+    headline.replaceChildren('Matching area', element('strong', { text }))
+  } else {
+    headline.textContent = text
+  }
+  hint.textContent = summaryHint(counts, selection)
+  hint.hidden = !hint.textContent
+  legend.hidden = selection.amenities.length + selection.avoid.length === 0
+  if (legend.hidden) return
+  legend.replaceChildren(legendItem([ALL_MATCH_COLOR], 'Full match', counts.all))
+  const partial = partialColors(selection.amenities.length)
+  if (partial.length > 0) legend.append(legendItem(partial, 'Partial match', counts.some))
 }
 
 type RowStatus = 'met' | 'missed' | 'too-close'

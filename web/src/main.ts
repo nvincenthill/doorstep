@@ -5,11 +5,13 @@ import { getHexagonAreaAvg } from 'h3-js'
 import type { Map as MapLibreMap, Popup } from 'maplibre-gl'
 
 import { AMENITIES, AMENITY_LABELS, DEFAULT_AMENITIES } from './amenities'
+import { amenityIcon } from './amenity-icon'
 import { AVOID_LABELS, AVOID_TYPES } from './avoid'
 import { decodeAvoidTable, parseAvoidMeta } from './avoid-binary'
 import { fetchBytes, fetchJson, parsePlacesFile } from './data'
 import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, showDetailPopup } from './detail-popup'
 import { requireElement } from './dom'
+import { walkMinutes } from './geo'
 import { decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
 import { describeHex, type HexGrid } from './hex-detail'
 import { allIndexes, hexFeatureCollection } from './hex-features'
@@ -25,15 +27,7 @@ import {
   viewBounds,
 } from './map'
 import { groupPlacesByAmenity, type PlacesByAmenity } from './nearest'
-import {
-  createChips,
-  renderAvoidRadius,
-  renderDetail,
-  renderLegend,
-  renderRadius,
-  renderSummary,
-  syncChips,
-} from './panel'
+import { createChips, renderDetail, renderRadius, renderSummary, syncChips } from './panel'
 import { countMatches, fillColorExpression, type Selection } from './scoring'
 import { selectAmenity, selectAvoidType } from './selection'
 
@@ -66,10 +60,13 @@ const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 
 const ui = {
   chips: requireElement('amenity-chips', HTMLDivElement),
+  amenityCount: requireElement('amenity-count', HTMLSpanElement),
+  radiusGroup: requireElement('radius-group', HTMLDivElement),
   radius: requireElement('radius', HTMLInputElement),
   radiusValue: requireElement('radius-value', HTMLOutputElement),
   walkHint: requireElement('walk-hint', HTMLSpanElement),
   avoidChips: requireElement('avoid-chips', HTMLDivElement),
+  avoidCount: requireElement('avoid-count', HTMLSpanElement),
   avoidRadiusGroup: requireElement('avoid-radius-group', HTMLDivElement),
   avoidRadius: requireElement('avoid-radius', HTMLInputElement),
   avoidRadiusValue: requireElement('avoid-radius-value', HTMLOutputElement),
@@ -106,13 +103,15 @@ function render(context: AppContext, state: AppState, update: (next: AppState) =
   const { selection, selectedCell } = state
   setHexFillColor(context.map, fillColorExpression(selection))
   setSelectedCell(context.map, selectedCell)
-  syncChips(ui.chips, selection.amenities)
-  syncChips(ui.avoidChips, selection.avoid)
-  renderRadius(ui.radiusValue, ui.walkHint, selection.radius)
-  renderAvoidRadius(ui.avoidRadiusGroup, ui.avoidRadiusValue, selection)
+  syncChips(ui.chips, ui.amenityCount, selection.amenities)
+  syncChips(ui.avoidChips, ui.avoidCount, selection.avoid)
+  ui.radiusGroup.hidden = selection.amenities.length === 0
+  ui.avoidRadiusGroup.hidden = selection.avoid.length === 0
+  renderRadius(ui.radius, ui.radiusValue, selection.radius)
+  renderRadius(ui.avoidRadius, ui.avoidRadiusValue, selection.avoidRadius)
+  ui.walkHint.textContent = `About ${walkMinutes(selection.radius)} min`
   const counts = countMatches(context.detail.hexes, context.detail.avoid, selection)
-  renderSummary(ui.summaryHeadline, ui.summaryDetail, counts, selection, context.hexAreaKm2)
-  renderLegend(ui.legend, selection)
+  renderSummary(ui.summaryHeadline, ui.summaryDetail, ui.legend, counts, selection, context.hexAreaKm2)
   const detail =
     selectedCell === null
       ? null
@@ -133,8 +132,12 @@ function startApp(context: AppContext, initial: AppState): void {
       afterRender?.()
     })
   }
-  createChips(ui.chips, AMENITY_LABELS, AMENITIES, (amenity) =>
-    update({ ...state, selection: selectAmenity(state.selection, amenity) }),
+  createChips(
+    ui.chips,
+    AMENITY_LABELS,
+    AMENITIES,
+    (amenity) => update({ ...state, selection: selectAmenity(state.selection, amenity) }),
+    amenityIcon,
   )
   createChips(ui.avoidChips, AVOID_LABELS, AVOID_TYPES, (type) =>
     update({ ...state, selection: selectAvoidType(state.selection, type) }),
@@ -216,7 +219,7 @@ async function main(): Promise<void> {
   }
   const overviewHexes = hexFeatureCollection(data.overview.hexes, data.overview.avoid, allIndexes(data.overview.hexes))
   addHexLayers(map, overviewHexes, fillColorExpression(initial.selection))
-  ui.release.textContent = `release ${data.detail.hexes.release}`
+  ui.release.textContent = `· ${data.detail.hexes.release}`
   ui.status.hidden = true
   const context: AppContext = {
     map,

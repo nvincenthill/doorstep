@@ -1,25 +1,34 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AmenityDetail } from './hex-detail'
-import { summaryHeadline, walkMeasurement } from './panel'
+import { summaryHeadline, summaryHint, walkMeasurement } from './panel'
 import type { Selection } from './scoring'
 
 const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000 }
 const counts = { all: 100, some: 5 }
 
 describe('summaryHeadline', () => {
-  it('describes amenities, avoid types and both', () => {
-    expect(summaryHeadline(counts, { ...empty, amenities: ['gym', 'park'] }, 1)).toBe('100 km² has all 2')
-    expect(summaryHeadline(counts, { ...empty, avoid: ['airport'] }, 1)).toBe('100 km² is far enough away')
-    expect(summaryHeadline(counts, { ...empty, amenities: ['gym'], avoid: ['airport'] }, 1)).toBe(
-      '100 km² has all 1 and avoids 1',
-    )
+  it('gives the full match area for amenities, avoid types and both', () => {
+    expect(summaryHeadline(counts, { ...empty, amenities: ['gym', 'park'] }, 1)).toBe('100 km²')
+    expect(summaryHeadline(counts, { ...empty, avoid: ['airport'] }, 1)).toBe('100 km²')
+    expect(summaryHeadline(counts, { ...empty, amenities: ['gym'], avoid: ['airport'] }, 1)).toBe('100 km²')
   })
 
-  it('gives a next step when nothing is selected or nothing passes', () => {
+  it('distinguishes a small match from no match and no selection', () => {
+    const selection: Selection = { ...empty, amenities: ['gym'] }
+    expect(summaryHeadline({ all: 1, some: 0 }, selection, 0.02)).toBe('< 1 km²')
+    expect(summaryHeadline({ all: 0, some: 5 }, selection, 1)).toBe('No full matches')
     expect(summaryHeadline({ all: 0, some: 0 }, empty, 1)).toMatch(/Select/)
-    expect(summaryHeadline({ all: 0, some: 0 }, { ...empty, amenities: ['gym'] }, 1)).toMatch(/larger radius/)
-    expect(summaryHeadline({ all: 0, some: 0 }, { ...empty, avoid: ['airport'] }, 1)).toMatch(/shorter distance/)
+  })
+})
+
+describe('summaryHint', () => {
+  it('suggests a change to the active filters when there are no full matches', () => {
+    const none = { all: 0, some: 0 }
+    expect(summaryHint(none, { ...empty, amenities: ['gym'] })).toMatch(/longer walk/)
+    expect(summaryHint(none, { ...empty, avoid: ['airport'] })).toMatch(/shorter minimum distance/)
+    expect(summaryHint(none, empty)).toBe('')
+    expect(summaryHint(counts, { ...empty, amenities: ['gym'] })).toBe('')
   })
 })
 

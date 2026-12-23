@@ -1,9 +1,7 @@
 import gzip
 import json
-import urllib.request
 import zipfile
 from datetime import date
-from pathlib import Path
 
 import numpy as np
 
@@ -15,26 +13,18 @@ from commute_streets import (
     load_street_graph,
 )
 from geo import project
-from gtfs import AverageService, LineStop, Ride, load_average_service
+from gtfs import (
+    FEEDS,
+    AverageService,
+    LineStop,
+    Ride,
+    download_feed,
+    load_average_service,
+)
 from network import Snapper
 from overture import BAY_AREA_BBOX, DATA_DIR, OVERTURE_RELEASE
 
 WALK_METERS_PER_MINUTE = 80
-
-# The AC Transit and 511.org (SamTrans) links need a key. The Mobility Database
-# publishes the same files without one.
-MIRROR = "https://files.mobilitydatabase.org"
-FEEDS = {
-    "BART": "https://www.bart.gov/dev/schedules/google_transit.zip",
-    "Muni": "https://muni-gtfs.apps.sfmta.com/data/muni_gtfs-current.zip",
-    "AC Transit": f"{MIRROR}/mdb-2455/latest.zip",
-    "VTA": "https://gtfs.vta.org/gtfs_vta.zip",
-    "Caltrain": "https://data.trilliumtransit.com/gtfs/caltrain-ca-us/caltrain-ca-us.zip",
-    "SamTrans": f"{MIRROR}/mdb-2708/latest.zip",
-    "Golden Gate Transit": "https://realtime.goldengate.org/gtfsstatic/GTFSTransitData.zip",
-    "SF Bay Ferry": "https://gtfs.sanfranciscobayferry.com/gtfs.zip",
-}
-FEED_DIR = Path(__file__).resolve().parent.parent / "build" / "gtfs"
 
 HEX_FILES = {"hexes": "commute-hexes", "hexes-r9": "commute-hexes-r9"}
 
@@ -43,18 +33,6 @@ UINT16_MAX = 65535
 SPEED_CLASS_BITS = 4
 WALKABLE_FLAG = 1 << SPEED_CLASS_BITS
 ONE_WAY_FLAG = 2 << SPEED_CLASS_BITS
-
-
-def download_feed(agency: str) -> Path:
-    FEED_DIR.mkdir(parents=True, exist_ok=True)
-    path = FEED_DIR / f"{agency.lower().replace(' ', '-')}.zip"
-    if not path.exists():
-        request = urllib.request.Request(
-            FEEDS[agency], headers={"User-Agent": "gtfs-download/1.0"}
-        )
-        with urllib.request.urlopen(request, timeout=60) as response:
-            path.write_bytes(response.read())
-    return path
 
 
 def to_uint16(values: np.ndarray) -> np.ndarray:

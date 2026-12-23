@@ -1,9 +1,11 @@
 import csv
 import io
+import urllib.request
 import zipfile
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
+from pathlib import Path
 from statistics import mean, median
 
 Row = dict[str, str]
@@ -12,6 +14,21 @@ Call = tuple[int, str, int, int]
 Hop = tuple[LineKey, str, str]
 
 SHARED_LINE: LineKey = ("shared", "")
+
+# The AC Transit and 511.org (SamTrans) links need a key. The Mobility Database
+# publishes the same files without one.
+MIRROR = "https://files.mobilitydatabase.org"
+FEEDS = {
+    "BART": "https://www.bart.gov/dev/schedules/google_transit.zip",
+    "Muni": "https://muni-gtfs.apps.sfmta.com/data/muni_gtfs-current.zip",
+    "AC Transit": f"{MIRROR}/mdb-2455/latest.zip",
+    "VTA": "https://gtfs.vta.org/gtfs_vta.zip",
+    "Caltrain": "https://data.trilliumtransit.com/gtfs/caltrain-ca-us/caltrain-ca-us.zip",
+    "SamTrans": f"{MIRROR}/mdb-2708/latest.zip",
+    "Golden Gate Transit": "https://realtime.goldengate.org/gtfsstatic/GTFSTransitData.zip",
+    "SF Bay Ferry": "https://gtfs.sanfranciscobayferry.com/gtfs.zip",
+}
+FEED_DIR = Path(__file__).resolve().parent.parent / "build" / "gtfs"
 
 WINDOW_START_SECONDS = 7 * 3600
 WINDOW_END_SECONDS = 9 * 3600
@@ -45,6 +62,18 @@ class AverageService:
     stops: list[LineStop]
     rides: list[Ride]
     trip_count: int
+
+
+def download_feed(agency: str) -> Path:
+    FEED_DIR.mkdir(parents=True, exist_ok=True)
+    path = FEED_DIR / f"{agency.lower().replace(' ', '-')}.zip"
+    if not path.exists():
+        request = urllib.request.Request(
+            FEEDS[agency], headers={"User-Agent": "gtfs-download/1.0"}
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            path.write_bytes(response.read())
+    return path
 
 
 def read_table(feed: zipfile.ZipFile, name: str) -> list[Row]:

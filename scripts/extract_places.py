@@ -1,7 +1,10 @@
 import json
+import zipfile
 from collections import Counter
 
 from amenities import AMENITY_TYPES, classify_place, is_usable_place
+from bart import read_bart_stations, use_official_bart_stations
+from gtfs import download_feed
 from overture import (
     BAY_AREA_BBOX,
     DATA_DIR,
@@ -58,7 +61,11 @@ def to_amenity_places(rows: list[PlaceRow]) -> list[Place]:
 
 
 def main() -> None:
-    places = to_amenity_places(query_places())
+    with zipfile.ZipFile(download_feed("BART")) as feed:
+        stations = read_bart_stations(feed)
+    places = use_official_bart_stations(to_amenity_places(query_places()), stations)
+    station_count = len({name for name, *_ in stations})
+    print(f"{station_count} BART stations, {len(stations)} entrances")
     counts = Counter(amenity for _, amenity, _, _ in places)
     for amenity in AMENITY_TYPES:
         print(f"{amenity:>10}: {counts[amenity]:,}")

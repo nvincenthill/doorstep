@@ -53,6 +53,8 @@
 - 2026-12-23 13:34 — Lines of one agency that share two stops also get one shared line. Without it, the wait for a BART train below the bay was about 7 minutes too long.
 - 2026-12-23 13:34 — The commute map colors change after the worker answers (0.2 to 0.8 s in Chromium). An answer to an old address or mode is discarded.
 - 2026-12-23 13:34 — The address search now matches the county short forms (Av, Wy, Ci, Te, Bl, Lp). Before this, "College Ave, Oakland" found no street.
+- 2026-12-23 13:45 — The BART stations come from the BART schedule file, not from Overture. Overture had no place near Rockridge, Fruitvale, San Leandro and Warm Springs, and it had false stations such as "Santana Row BART Station".
 - 2026-12-23 13:48 — Give each amenity a full row in its group. Keep keyboard focus on the edit controls. All 19 names fit on one line at 320 to 1440 px, even with a 1.45 km limit.
 - 2026-12-23 — Amenities: 19 types, and each can have its own walk limit. The data grew 75 % for the hexes, so the place names load after the map. On a phone the summary goes first, because a sticky summary hid the short sheet.
 - 2026-12-23 13:51 — Keep the summary closed until the user selects "Show results". This leaves more space for the filters. Count the matches only when the summary is open.
+- 2026-12-23 13:55 — A walk to BART ends at an entrance, not at the platform. The platforms at Antioch and Dublin / Pleasanton are in the middle of a freeway, so the first version gave a walk of more than 500 m there. Checked the walk near all 50 stations.

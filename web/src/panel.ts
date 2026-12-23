@@ -35,7 +35,7 @@ export function createChips<Value extends string>(
 
 export function syncChips(container: HTMLElement, count: HTMLElement, selected: ReadonlyArray<string>): void {
   count.textContent = selected.length === 0 ? 'Optional' : `${selected.length} selected`
-  Array.from(container.children).forEach((chip) => {
+  container.querySelectorAll('.chip').forEach((chip) => {
     chip.setAttribute('aria-pressed', String(selected.includes(chip.getAttribute('data-value') ?? '')))
   })
 }
@@ -112,7 +112,8 @@ export function renderSummary(
   legend.hidden = !hasFilter(selection)
   if (legend.hidden) return
   legend.replaceChildren(legendItem([ALL_MATCH_COLOR], 'Full match', counts.all))
-  const partial = partialColors(selection.amenities.length)
+  // More than eight amenities share shades of blue. Show each shade only once in the key.
+  const partial = [...new Set(partialColors(selection.amenities.length))]
   if (partial.length > 0) legend.append(legendItem(partial, 'Partial match', counts.some))
 }
 

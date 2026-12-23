@@ -126,6 +126,7 @@ const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 const ui = {
   panel: requireElement('panel', HTMLElement),
   amenityRows: requireElement('amenity-rows', HTMLUListElement),
+  amenityCount: requireElement('amenity-count', HTMLSpanElement),
   amenityEmpty: requireElement('amenity-empty', HTMLParagraphElement),
   addAmenity: requireElement('add-amenity', HTMLButtonElement),
   picker: requireElement('amenity-picker', HTMLDialogElement),
@@ -242,12 +243,22 @@ function renderCommute(commute: CommuteState): void {
 
 function renderFilters(state: AppState, rowHandlers: AmenityListHandlers): void {
   const { selection } = state
+  const active = ui.amenityRows.querySelector('.amenity-row:focus-within')
+  const index = active === null ? -1 : Array.from(ui.amenityRows.children).indexOf(active)
   renderAmenityList(ui.amenityRows, selection, state.openAmenity, sliderRange(ui.radius), rowHandlers)
+  // A change to the open row or the list replaces the buttons. Keep the keyboard in the same place.
+  if (active && !active.isConnected) {
+    const row = ui.amenityRows.children[Math.min(index, selection.amenities.length - 1)]
+    const control = row?.querySelector<HTMLElement>('.row-slider') ?? row?.querySelector<HTMLElement>('.row-main')
+    const next = control ?? ui.addAmenity
+    next.focus()
+  }
   ui.amenityEmpty.hidden = selection.amenities.length > 0
   ui.radiusGroup.hidden = selection.amenities.length === 0
   renderSlider(ui.radius, ui.radiusValue, selection.radius, formatDistance)
   ui.walkHint.textContent = defaultWalkHint(selection)
-  ui.pickerGroups.querySelectorAll<HTMLElement>('.chips').forEach((group) => syncChips(group, ui.pickerCount, selection.amenities))
+  syncChips(ui.pickerGroups, ui.pickerCount, selection.amenities)
+  ui.amenityCount.textContent = ui.pickerCount.textContent
   syncChips(ui.avoidChips, ui.avoidCount, selection.avoid)
   if (selection.avoid.length > 0) ui.avoidCount.textContent += ` · ${formatDistance(selection.avoidRadius)}`
   ui.avoidRadiusGroup.hidden = selection.avoid.length === 0

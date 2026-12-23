@@ -94,7 +94,10 @@ function syncRow(row: Element, selection: Selection): void {
     renderSlider(slider, output, radiusFor(selection, amenity), formatDistance)
   }
   const reset = row.querySelector('.row-reset')
-  if (reset instanceof HTMLElement) reset.hidden = !limit.isOwn
+  if (reset instanceof HTMLElement) {
+    if (reset === document.activeElement && !limit.isOwn && slider instanceof HTMLInputElement) slider.focus()
+    reset.hidden = !limit.isOwn
+  }
 }
 
 export function renderAmenityList(

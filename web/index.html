@@ -63,11 +63,11 @@
 
       <section class="group filters" aria-labelledby="amenity-title">
         <div class="section-head">
-          <h2 id="amenity-title" class="label">Near home</h2>
-          <button id="add-amenity" class="text-button add-button" type="button" aria-haspopup="dialog">Add</button>
+          <h2 id="amenity-title" class="label">Amenities <span id="amenity-count"></span></h2>
+          <button id="add-amenity" class="text-button add-button" type="button" aria-haspopup="dialog" aria-label="Add amenity">Add</button>
         </div>
-        <ul id="amenity-rows" class="amenity-rows" aria-label="Places near home"></ul>
-        <p id="amenity-empty" class="muted empty-note" hidden>Add the places that you want within a walk.</p>
+        <ul id="amenity-rows" class="amenity-rows" aria-label="Selected amenities"></ul>
+        <p id="amenity-empty" class="muted empty-note" hidden>Add the places you want within walking distance.</p>
         <div id="radius-group" class="distance-control">
           <label class="radius-label" for="radius">
             <span>Walk up to <output id="radius-value" for="radius">500 m</output></span>
@@ -139,7 +139,7 @@
     </aside>
     <dialog id="amenity-picker" class="sheet" aria-labelledby="picker-title">
       <div class="sheet-head">
-        <h2 id="picker-title">Places near home <span id="picker-count" class="muted"></span></h2>
+        <h2 id="picker-title">Choose amenities <span id="picker-count" class="muted" aria-live="polite"></span></h2>
         <button class="close" type="button" aria-label="Close" data-close></button>
       </div>
       <div id="picker-groups" class="picker-groups"></div>

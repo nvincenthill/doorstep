@@ -57,7 +57,7 @@ Show a person which parts of the SF Bay Area put all the amenities that they sel
 ## Slices
 Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thing that works.
 
-- [ ] Slice 1: Place extraction — `extract_places.py` writes `places.json` for the Bay Area with the category mapping — done when: the script runs, it prints a plausible count for each amenity type, and the pytest tests for the mapping pass.
+- [x] Slice 1: Place extraction — `extract_places.py` writes `places.json` for the Bay Area with the category mapping — done when: the script runs, it prints a plausible count for each amenity type, and the pytest tests for the mapping pass.
 - [ ] Slice 2: Hex precompute — `build_hexes.py` writes `hexes.json` with the nearest distance for each type — done when: the script runs, the hex count and the file size are recorded in `docs/log.md`, a spot check of 3 known locations gives correct distances, and the pytest tests pass.
 - [ ] Slice 3: Map shell — Vite + TS + MapLibre app that loads `hexes.json` and draws all the hexes on the OpenFreeMap basemap — done when: typecheck, lint and tests pass, and the map shows the hexes in a browser.
 - [ ] Slice 4: Filters — amenity toggles and a radius slider drive the hex style through a paint expression, with a legend — done when: the Vitest tests for scoring pass, and a toggle or slider change updates the map in less than 100 ms in the browser.

@@ -7,3 +7,4 @@
 - 2026-12-23 12:20 — Grocery uses taxonomy values plus a brand allowlist, because Trader Joe's and Whole Foods are mostly tagged `specialty_foods_store`.
 - 2026-12-23 12:20 — Transit means rail stations only, because Overture places has no bus stops.
 - 2026-12-23 12:20 — Host is GitHub Pages with an Actions workflow: free, no extra account, and the repo is a deliverable anyway.
+- 2026-12-23 12:02 — Slice 1 done: 30,540 amenity places (grocery 4,304; transit 574 is the smallest set). The classification runs in Python, not SQL, so that tests can cover it.

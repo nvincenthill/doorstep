@@ -1,0 +1,5 @@
+duckdb==2.0.1
+h3==4.*
+scipy
+numpy
+pytest

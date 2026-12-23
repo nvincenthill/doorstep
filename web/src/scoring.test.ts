@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { makeAvoidTable } from './avoid-table-fixture'
 import { makeHexTable } from './hex-table-fixture'
-import { ALL_MATCH_COLOR, NO_MATCH_COLOR, countMatches, countMet, fillColorExpression, partialColors } from './scoring'
+import { ALL_MATCH_COLOR, NO_MATCH_COLOR, countMatches, countMet, fillColorExpression, partialColors, summarize } from './scoring'
 import { themeValue } from './theme'
 
 const fullColor = themeValue(ALL_MATCH_COLOR.light, ALL_MATCH_COLOR.dark)
@@ -52,6 +52,26 @@ describe('countMatches', () => {
 
   it('counts nothing in an empty table', () => {
     expect(countMatches(makeHexTable([], []), makeAvoidTable([]), fourAmenities)).toEqual({ all: 0, some: 0 })
+  })
+})
+
+describe('summarize', () => {
+  const addressCounts = Uint16Array.of(30, 7, 2)
+
+  it('adds the addresses of the full matches only', () => {
+    expect(summarize(table, avoidTable, fourAmenities, addressCounts)).toEqual({
+      counts: { all: 1, some: 1 },
+      addresses: 30,
+    })
+  })
+
+  it('removes the addresses of a hexagon that is too close', () => {
+    expect(summarize(table, avoidTable, { ...fourAmenities, avoid: ['freeway'] }, addressCounts).addresses).toBe(0)
+  })
+
+  it('counts no addresses with no selection', () => {
+    const none = { amenities: [], radius: 500, ...noAvoid }
+    expect(summarize(table, avoidTable, none, addressCounts)).toEqual({ counts: { all: 0, some: 0 }, addresses: 0 })
   })
 })
 

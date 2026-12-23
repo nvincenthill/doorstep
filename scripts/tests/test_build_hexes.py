@@ -3,7 +3,7 @@ import numpy as np
 import shapely
 
 from amenities import AMENITY_TYPES
-from build_hexes import encode_hexes, hex_codes, walk_codes
+from build_hexes import encode_address_counts, encode_hexes, hex_codes, walk_codes
 from build_network import build_network
 from geo import METERS_PER_DEGREE_LAT
 from walk import TOO_FAR_CODE
@@ -79,3 +79,13 @@ def test_encode_layout_round_trips() -> None:
 def test_encode_no_cells() -> None:
     empty = np.zeros((len(AMENITY_TYPES), 0), dtype=np.uint8)
     assert encode_hexes([], empty) == b""
+
+
+def test_address_counts_skip_addresses_outside_the_grid() -> None:
+    payload = encode_address_counts(np.array([0, 2, 2, -1, 2]), 4)
+    assert np.frombuffer(payload, "<u2").tolist() == [1, 0, 3, 0]
+
+
+def test_address_counts_saturate_at_the_16_bit_limit() -> None:
+    payload = encode_address_counts(np.zeros(70_000, dtype=np.int64), 1)
+    assert np.frombuffer(payload, "<u2").tolist() == [65535]

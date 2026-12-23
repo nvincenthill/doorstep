@@ -4,7 +4,7 @@ import { h3IndexToSplitLong, latLngToCell } from 'h3-js'
 import { describe, expect, it } from 'vitest'
 
 import { AMENITIES } from './amenities'
-import { decodeHexes, distanceAt, findCellIndex, gunzipIfNeeded, isGzip, parseHexMeta, type HexMeta } from './hex-binary'
+import { decodeAddressCounts, decodeHexes, distanceAt, findCellIndex, gunzipIfNeeded, isGzip, parseHexMeta, type HexMeta } from './hex-binary'
 
 const cells = [latLngToCell(37.7615, -122.4216, 10), latLngToCell(37.4457, -122.1617, 10)]
 
@@ -101,5 +101,15 @@ describe('findCellIndex', () => {
 
   it('returns -1 for an empty list', () => {
     expect(findCellIndex([], '8a2830828007fff')).toBe(-1)
+  })
+})
+
+describe('decodeAddressCounts', () => {
+  it('reads little-endian 16-bit counts', () => {
+    expect(Array.from(decodeAddressCounts(Uint8Array.of(1, 0, 0, 1, 255, 255), 3))).toEqual([1, 256, 65535])
+  })
+
+  it('rejects the wrong length', () => {
+    expect(() => decodeAddressCounts(new Uint8Array(3), 2)).toThrow(/expected 4/)
   })
 })

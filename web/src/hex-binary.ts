@@ -111,3 +111,13 @@ export function findCellIndex(cells: ReadonlyArray<string>, cell: string): numbe
   }
   return search(0, cells.length - 1)
 }
+
+// Layout from scripts/build_hexes.py: one little-endian 16-bit count for each
+// 66 m hexagon, in the order of the hex file.
+export function decodeAddressCounts(bytes: Uint8Array, count: number): Uint16Array {
+  if (bytes.length !== count * 2) {
+    throw new Error(`Address counts have ${bytes.length} bytes, expected ${count * 2}`)
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return Uint16Array.from({ length: count }, (_, index) => view.getUint16(index * 2, true))
+}

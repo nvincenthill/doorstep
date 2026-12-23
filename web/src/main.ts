@@ -23,7 +23,7 @@ import { fetchBytes, fetchJson, parsePlacesFile } from './data'
 import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, showDetailPopup } from './detail-popup'
 import { element, requireElement } from './dom'
 import { walkMinutes } from './geo'
-import { decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
+import { decodeAddressCounts, decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
 import { describeAddress, describeHex, type Detail, type HexGrid } from './hex-detail'
 import { allIndexes, hexFeatureCollection } from './hex-features'
 import { computeCenters, indexesInBounds, padBounds, shouldReloadDetail, type Bounds, type HexCenters } from './hex-viewport'
@@ -43,7 +43,7 @@ import {
 } from './map'
 import { groupPlacesByAmenity, type PlacesByAmenity } from './nearest'
 import { createChips, renderDetail, renderRadius, renderSummary, syncChips } from './panel'
-import { countMatches, fillColorExpression, type Selection } from './scoring'
+import { fillColorExpression, summarize, type Selection } from './scoring'
 import { selectAmenity, selectAvoidType } from './selection'
 
 type Selected =
@@ -61,6 +61,7 @@ interface AppData {
   readonly detailCenters: HexCenters
   readonly placesByAmenity: PlacesByAmenity
   readonly addressIndex: AddressIndex
+  readonly addressCounts: Uint16Array
 }
 
 interface AppContext extends AppData {
@@ -153,8 +154,8 @@ function render(context: AppContext, state: AppState, update: (next: AppState) =
   renderRadius(ui.radius, ui.radiusValue, selection.radius)
   renderRadius(ui.avoidRadius, ui.avoidRadiusValue, selection.avoidRadius)
   ui.walkHint.textContent = `About ${walkMinutes(selection.radius)} min`
-  const counts = countMatches(context.detail.hexes, context.detail.avoid, selection)
-  renderSummary(ui.summaryHeadline, ui.summaryDetail, ui.legend, counts, selection, context.hexAreaKm2)
+  const { counts, addresses } = summarize(context.detail.hexes, context.detail.avoid, selection, context.addressCounts)
+  renderSummary(ui.summaryHeadline, ui.summaryDetail, ui.legend, counts, selection, context.hexAreaKm2, addresses)
   renderDetail(ui.detail, detail, selection, () => update({ ...state, selected: null }))
   placeDetail(context, detail)
 }
@@ -345,15 +346,24 @@ async function loadGrid(hexFile: string, avoidFile: string): Promise<HexGrid> {
 
 async function loadData(): Promise<AppData> {
   const base = import.meta.env.BASE_URL
-  const [overview, detail, placesJson, addressJson] = await Promise.all([
+  const [overview, detail, placesJson, addressJson, countBytes] = await Promise.all([
     loadGrid('hexes-r9', 'avoid-r9'),
     loadGrid('hexes', 'avoid'),
     fetchJson(`${base}data/places.json`),
     fetchJson(`${base}data/addresses/index.json`),
+    fetchBytes(`${base}data/address-counts.bin.gz`),
   ])
+  const addressCounts = decodeAddressCounts(await gunzipIfNeeded(countBytes), detail.hexes.count)
   const placesByAmenity = groupPlacesByAmenity(parsePlacesFile(placesJson).places)
   const addressIndex = parseAddressIndex(addressJson)
-  return { overview, detail, detailCenters: computeCenters(detail.hexes), placesByAmenity, addressIndex }
+  return {
+    overview,
+    detail,
+    detailCenters: computeCenters(detail.hexes),
+    placesByAmenity,
+    addressIndex,
+    addressCounts,
+  }
 }
 
 async function main(): Promise<void> {

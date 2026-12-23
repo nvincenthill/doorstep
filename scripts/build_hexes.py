@@ -156,6 +156,18 @@ def encode_hexes(cells: list[str], codes: np.ndarray) -> bytes:
     return low.tobytes() + high.tobytes() + codes.astype(np.uint8).tobytes()
 
 
+def encode_address_counts(address_cells: np.ndarray, cell_count: int) -> bytes:
+    """The number of addresses in each hex, as 16-bit counts in cell order."""
+    counts = np.bincount(address_cells[address_cells >= 0], minlength=cell_count)
+    return np.minimum(counts, np.iinfo(np.uint16).max).astype("<u2").tobytes()
+
+
+def write_address_counts(address_cells: np.ndarray, cell_count: int) -> None:
+    payload = encode_address_counts(address_cells, cell_count)
+    compressed = gzip.compress(payload, compresslevel=9, mtime=0)
+    (DATA_DIR / "address-counts.bin.gz").write_bytes(compressed)
+
+
 def write_resolution(resolution: int, cells: list[str], codes: np.ndarray) -> None:
     payload = encode_hexes(cells, codes)
     # Static hosts such as GitHub Pages do not compress binary files, so ship it
@@ -199,6 +211,8 @@ def main() -> None:
         )
         codes = hex_codes(address_cells, address_codes, centers)
         write_resolution(resolution, cells[resolution], codes)
+        if resolution == DETAIL_RESOLUTION:
+            write_address_counts(address_cells, len(cells[resolution]))
     write_address_chunks(addresses, address_codes)
 
 

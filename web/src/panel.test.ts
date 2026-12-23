@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AmenityDetail } from './hex-detail'
-import { summaryHeadline, summaryHint, walkMeasurement } from './panel'
+import { addressEstimate, summaryHeadline, summaryHint, walkMeasurement } from './panel'
 import type { Selection } from './scoring'
 
 const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000 }
@@ -51,5 +51,17 @@ describe('walkMeasurement', () => {
 
   it('omits both values when there is no place in the data', () => {
     expect(walkMeasurement({ ...coffee, nearest: null, walkDistance: null })).toEqual({ distance: '' })
+  })
+})
+
+describe('addressEstimate', () => {
+  it('rounds to two significant digits', () => {
+    expect(addressEstimate(212_345)).toBe('About 210,000 addresses')
+    expect(addressEstimate(87)).toBe('About 87 addresses')
+    expect(addressEstimate(1)).toBe('About 1 address')
+  })
+
+  it('is empty with no addresses', () => {
+    expect(addressEstimate(0)).toBe('')
   })
 })

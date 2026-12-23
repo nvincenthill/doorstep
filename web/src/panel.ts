@@ -55,6 +55,15 @@ export function summaryHeadline(counts: MatchCounts, selection: Selection, hexAr
   return area === 0 ? '< 1 km²' : `${numberFormat.format(area)} km²`
 }
 
+// The count is an estimate from the hexagon medians, so two significant digits are enough.
+export function addressEstimate(addresses: number): string {
+  if (addresses === 0) return ''
+  if (addresses === 1) return 'About 1 address'
+  const digits = Math.max(0, Math.floor(Math.log10(addresses)) - 1)
+  const rounded = Math.round(addresses / 10 ** digits) * 10 ** digits
+  return `About ${numberFormat.format(rounded)} addresses`
+}
+
 export function summaryHint(counts: MatchCounts, selection: Selection): string {
   if (counts.all > 0) return ''
   if (selection.avoid.length > 0) return 'Try a shorter minimum distance or fewer filters.'
@@ -83,6 +92,7 @@ export function renderSummary(
   counts: MatchCounts,
   selection: Selection,
   hexAreaKm2: number,
+  addresses: number,
 ): void {
   const text = summaryHeadline(counts, selection, hexAreaKm2)
   if (counts.all > 0) {
@@ -90,7 +100,7 @@ export function renderSummary(
   } else {
     headline.textContent = text
   }
-  hint.textContent = summaryHint(counts, selection)
+  hint.textContent = summaryHint(counts, selection) || addressEstimate(addresses)
   hint.hidden = !hint.textContent
   legend.hidden = selection.amenities.length + selection.avoid.length === 0
   if (legend.hidden) return

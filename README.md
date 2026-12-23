@@ -13,14 +13,17 @@ Overture Maps is a good fit for this. Its `places` theme has consistent categori
 1. Select amenities in "I want to live near" (grocery, gym, coffee and park are selected by default).
 2. Move the radius slider (200–1500 m). The panel shows the walk time.
 3. Select places in "I do not want to live near" (airport, power plant, freeway, rail track, industrial area, landfill or quarry, school, bar or nightclub). Then set the minimum distance (200 m to 5 km). The map removes the hexagons that are too close.
-4. Dark blue hexagons have everything. Light blue hexagons have some of it. The summary gives the total area that matches.
-5. Click a hexagon to see the nearest place of each type, with its name and distance.
-6. Click "For rent" or "For sale" to open Zillow in a new tab at the area of that hexagon. The Zillow area is a rectangle, so it is a little larger than the hexagon.
+4. Full-match hexagons have everything. Light blue hexagons have some of it. The summary gives the total area that matches and about how many addresses are in it.
+5. Click a hexagon to see the walk distance to each type, with the name of the nearest place.
+6. Zoom in to street level (zoom 15). Each address is a dot in the same colors. Click a dot for the walk distances of that address.
+7. Or type an address in "Find an address". The map flies to it and selects it. If the number does not exist, the app shows the nearest number on that street.
+8. Click "This address", "For rent" or "For sale" to open Zillow in a new tab. The rent and sale links use a rectangle around the hexagon, so the area is a little larger than the hexagon.
 
 ## How it works
 ```
 Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──► web/public/data/places.json       (30k places)
    segments + addresses ─DuckDB──► scripts/build_hexes.py    ──► web/public/data/hexes.bin.gz     (382k 66 m hexes)
+                                                               ──► web/public/data/addresses/       (3.2M addresses, 798 chunks)
                                                                ──► web/public/data/hexes-r9.bin.gz  (92k 175 m hexes)
                          ──DuckDB──► scripts/build_avoid.py    ──► web/public/data/avoid*.bin.gz    (distances to places to avoid)
                                                                          │
@@ -28,7 +31,8 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
 ```
 - **Precompute, then compare.** For each H3 hexagon that contains at least one building, the pipeline stores the walk distance to the nearest place of each amenity type. In the browser, a filter is only `distance <= radius` for each selected type.
 - **Walk distance on the street network.** The pipeline builds a graph from the 1.2M walkable Overture road segments (all classes except motorways, and no segments that deny foot access), with a node every 25 m. For each amenity type, one Dijkstra run from all its places at the same time gives the walk distance to every node, up to 1500 m. This takes about 2 minutes for the whole Bay Area.
-- **Each address counts.** The pipeline snaps each of the 3.5M Overture address points to the street and gets its walk distance. The value of a hexagon is the median of its addresses: at least half of the addresses in the hexagon are at that distance or nearer. A hexagon with no addresses uses its center.
+- **Each address counts.** The pipeline groups the Overture addresses by number, street and city (the units of a building become one address), which gives 3.2M addresses. It snaps each one to the street and gets its walk distance. The value of a hexagon is the median of its addresses: at least half of the addresses in the hexagon are at that distance or nearer. A hexagon with no addresses uses its center.
+- **Addresses load by area.** Each address is 12 bytes: a 16-bit position in its H3 resolution-6 cell (about 0.1 m) and one byte for each amenity. The names are in a JSON file next to each chunk. From zoom 14.5 the app loads only the chunks in view (the largest, central SF, is 0.8 MB gzip) and keeps the last 12. The 0.8 MB street index for the search loads only when you click the search box. An address takes its avoid distances from its 66 m hexagon.
 - **Two grids.** The main grid is H3 resolution 10 (edge of about 66 m, 382k hexagons). When you zoom out, the map draws resolution 9 (about 175 m, 92k hexagons). At that zoom a 66 m hexagon is only a few pixels wide, and 382k polygons would need about 950 MB of browser memory. From zoom 13, the map draws 66 m hexagons for the visible area only. The summary always uses the 66 m data.
 - **Compact data.** Each hexagon is 16 bytes: an 8-byte H3 id and one byte for each amenity, in 10 m steps. The file is gzipped by the pipeline, because GitHub Pages does not compress binary files. The amenity data is 2.9 MB gzip in total, and the avoid data adds 2.2 MB.
 - **Distance to the edge, not to a point.** A large airport is not a point. For the places to avoid, the pipeline measures to the edge of the shape in the Overture `base` and `transportation` themes. Schools and bars are points. The browser does not have the shapes, so each hexagon also stores the name of the nearest site.
@@ -46,13 +50,16 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
 - **Distance is not noise.** The app does not know flight paths, wind or sound walls.
 - **Data quality filter:** the pipeline drops places with confidence below 0.5 and places that are permanently closed. Some noise remains (a few places are in the wrong category).
 - **"Where can I live" means "where there are buildings".** Hexagons with no buildings (water, open space) are removed. The data has no rent, no zoning and no info about which buildings are homes.
-- **Cut for time:** address search, park polygons (a large park is one point today), a list of the best neighborhoods, and shareable URLs.
+- **The address total is an estimate.** It adds the addresses of each hexagon whose median passes, so a hexagon at the edge of the radius counts all or none of its addresses.
+- **The address data is large for a repo.** The chunks are 31 MB gzip in 1,600 files. It is fine for GitHub Pages, but a real product would put them in object storage.
+- **Cut for time:** park polygons (a large park is one point today), a list of the best neighborhoods, and shareable URLs.
 
 ## Run it locally
 Requirements: Python 3.12, Node 24, pnpm.
 
 ```bash
-# Data (optional: the generated files are committed). This takes about 1 min.
+# Data (optional: the generated files are committed). build_hexes.py takes about
+# 2.5 min and 6 GB of memory, because it builds the walk graph for the whole area.
 python3.12 -m venv .venv
 .venv/bin/pip install -r scripts/requirements.txt
 cd scripts

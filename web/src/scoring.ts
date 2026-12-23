@@ -76,17 +76,51 @@ function clearRejected(met: Uint8Array, avoidTable: AvoidTable, selection: Selec
   }, met)
 }
 
-export function countMatches(table: HexTable, avoidTable: AvoidTable, selection: Selection): MatchCounts {
+interface Scores {
+  readonly met: Uint8Array
+  readonly total: number
+}
+
+function scoreHexes(table: HexTable, avoidTable: AvoidTable, selection: Selection): Scores | null {
   const amenityCount = selection.amenities.length
-  if (amenityCount === 0 && selection.avoid.length === 0) return { all: 0, some: 0 }
+  if (amenityCount === 0 && selection.avoid.length === 0) return null
   // With only avoid types selected, each hexagon that passes is a full match.
   const total = Math.max(1, amenityCount)
   const scores =
     amenityCount === 0 ? new Uint8Array(table.count).fill(1) : metCounts(table, thresholds(table, selection))
-  const met = clearRejected(scores, avoidTable, selection)
-  const all = met.filter((count) => count === total).length
-  const some = met.filter((count) => count > 0).length - all
+  return { met: clearRejected(scores, avoidTable, selection), total }
+}
+
+function countScores(scores: Scores | null): MatchCounts {
+  if (scores === null) return { all: 0, some: 0 }
+  const all = scores.met.filter((count) => count === scores.total).length
+  const some = scores.met.filter((count) => count > 0).length - all
   return { all, some }
+}
+
+export function countMatches(table: HexTable, avoidTable: AvoidTable, selection: Selection): MatchCounts {
+  return countScores(scoreHexes(table, avoidTable, selection))
+}
+
+export interface Summary {
+  readonly counts: MatchCounts
+  // An estimate: a hexagon counts all its addresses when its median passes.
+  readonly addresses: number
+}
+
+// One scoring pass for both numbers, because the pass is the slow part of a slider step.
+export function summarize(
+  table: HexTable,
+  avoidTable: AvoidTable,
+  selection: Selection,
+  addressCounts: Uint16Array,
+): Summary {
+  const scores = scoreHexes(table, avoidTable, selection)
+  const addresses =
+    scores === null
+      ? 0
+      : scores.met.reduce((sum, count, index) => sum + (count === scores.total ? (addressCounts[index] ?? 0) : 0), 0)
+  return { counts: countScores(scores), addresses }
 }
 
 export function partialColors(selectedCount: number): ReadonlyArray<MatchColor> {

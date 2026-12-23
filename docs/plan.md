@@ -10,18 +10,17 @@ Show a person which parts of the SF Bay Area put all the amenities that they sel
 - The popup and the phone panel use the same layout. Each group shows how many types meet its distance rule.
 - The map shows a hex heat map. Hexes that meet all the selected amenities are bright. Hexes that meet only some of them are dim, in steps.
 - The map updates in less than 100 ms after a change to a toggle or to the radius.
-- A click on a hex shows the nearest place of each selected type, with its name and its straight-line distance.
+- A click on a hex shows the median walk distance of its addresses to each selected type, and the name of the nearest place. See `plans/walk-distance.md`.
+- From zoom 15, each address is a dot. A click on a dot shows the walk distances of that address. A search box finds an address.
 - The app runs fully in the browser. It has no backend and no API keys, and it costs zero to deploy.
 - The repo contains the data-extraction scripts, and anyone can run them again.
 - The app has a clean, elegant design and is usable at phone width.
 - The README has the one-sentence pitch, the reason for the idea, and the key trade-offs and cuts.
 
 ## Non-Goals
-- Walk distance on the road network (straight-line distance only).
 - Rent prices, opening hours, ratings and reviews.
 - User accounts and saved searches.
 - Areas outside the SF Bay Area.
-- Results for each address or building.
 
 ## Assumptions
 - Area: the nine Bay Area counties, in a bounding box of about -123.1, 36.9 to -121.2, 38.9.
@@ -78,7 +77,6 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.
-- An address or place search to move the map to a location.
 - A list of the top neighborhoods (divisions) that meet all the requirements.
 - H3 resolution 10 in the dense urban core for more precision.
 - Walk distance on the Overture road network.

@@ -60,7 +60,10 @@
 - [x] 6. Address search.
   - Result: a search box under the header. The street index (0.8 MB gzip) loads when the box gets focus. Suggestions come from a `<datalist>`: each word must start a word of the street or the city, and "street" matches "St". Enter or a pick flies to the address and selects it. Checked in a browser: "3246 21st st san f" gives one suggestion and the address in 0.7 s. A number that does not exist gives the nearest number with a note, and a street with no match gives a message.
   - Fix found by a test: "21st" starts with a digit, but it is a street word, not a house number.
-- [ ] 7. Summary in addresses, README, deploy.
+- [x] 7. Summary in addresses, README, deploy.
+  - Result: the summary shows "About 180,000 addresses" under the matching area (500 m, four amenities). The pipeline writes `address-counts.bin.gz` (250 kB), one 16-bit count for each 66 m hexagon. One scoring pass gives the area and the address total, so a slider step stays at 30–150 ms in software rendering.
+  - The README and `docs/plan.md` describe walk distance, the address dots and the search.
+  - Deploy: the commits are ready. A push to `main` deploys the site, and I push only when the user asks.
 
 ## Risks
 - Gaps in the network data give "too far" for some addresses. The spike measures how often this happens.
@@ -72,4 +75,6 @@
 - `7734fbd` (avoid places) is on main and not pushed. My next push includes it, so I will push only when you ask.
 
 ## Status
-In progress
+Done, except the deploy, which waits for the user to ask for a push.
+
+Summary: amenity distances are now walks on a graph of the Overture road segments, with a node every 25 m. Each of the 3.2M addresses has its own walk distance, and each hexagon shows the median of its addresses. From zoom 15 the map shows the addresses as dots, and a click shows the walk distances, the avoid distances of its hexagon and Zillow links. A search box finds an address from a street index. Places to avoid still use a straight line.

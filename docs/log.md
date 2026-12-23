@@ -47,3 +47,5 @@
 - 2026-12-23 13:09 — Darker water, fainter roads and stronger label outlines keep small matches visible at Bay Area scale. The fill fades at street scale. Checked both themes at zoom levels 9 to 17 in Chromium.
 - 2026-12-23 13:11 — Give the address link a full row so it does not crowd the two nearby searches. All three links have a height of 44 px. Checked both themes and widths from 320 to 1280 px.
 - 2026-12-23 13:12 — The summary adds an address estimate: the addresses of each hexagon whose median passes. It is one extra 16-bit file and no second scoring pass.
+- 2026-12-23 13:13 — A single search row with a magnifier and stronger text contrast leaves more space for the filters on a phone.
+- 2026-12-23 13:14 — Wait for the map to stop before a popup pan. A pan during an address search stopped the zoom too soon. Center the address in the visible map area so the sidebar or phone panel stays clear of it.

@@ -20,7 +20,7 @@ import { amenityIcon } from './amenity-icon'
 import { AVOID_LABELS, AVOID_TYPES } from './avoid'
 import { decodeAvoidTable, parseAvoidMeta } from './avoid-binary'
 import { fetchBytes, fetchJson, parsePlacesFile } from './data'
-import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, showDetailPopup } from './detail-popup'
+import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, searchOffset, showDetailPopup } from './detail-popup'
 import { element, requireElement } from './dom'
 import { walkMinutes } from './geo'
 import { decodeAddressCounts, decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
@@ -85,6 +85,7 @@ const MAX_SUGGESTIONS = 8
 const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 
 const ui = {
+  panel: requireElement('panel', HTMLElement),
   chips: requireElement('amenity-chips', HTMLDivElement),
   amenityCount: requireElement('amenity-count', HTMLSpanElement),
   radiusGroup: requireElement('radius-group', HTMLDivElement),
@@ -287,7 +288,8 @@ function startAddressSearch(context: AppContext, onFound: (chunk: string, index:
     const label = addressLabel(loaded.text, index)
     const exact = suggestion.number === null || loaded.text.number[index]?.toUpperCase() === suggestion.number
     showSearchStatus(exact ? '' : `No ${suggestion.number ?? ''} on ${suggestion.street.name}. This is ${label}.`)
-    flyToPosition(context.map, { lon: loaded.chunk.lon[index] ?? 0, lat: loaded.chunk.lat[index] ?? 0 })
+    const position = { lon: loaded.chunk.lon[index] ?? 0, lat: loaded.chunk.lat[index] ?? 0 }
+    flyToPosition(context.map, position, searchOffset(ui.panel.getBoundingClientRect()))
     onFound(loaded.chunk.cell, index)
   }
   const fail = (error: unknown): void => {

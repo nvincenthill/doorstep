@@ -74,7 +74,8 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Map contrast — use green for full matches and blue for partial matches in both themes. Check labels and roads at Bay Area and street scale.
 - [x] Amenity icons — use the same icons in the filters and the popup. Keep each result mark visible.
 - [x] Zillow buttons — give the address link its own row. Keep the rent and sale links side by side in both layouts.
-- [ ] Sidebar search — make the search field easier to see in both themes and keep the filters in reach on phones.
+- [x] Sidebar search — make the search field easier to see in both themes and keep the filters in reach on phones.
+- [x] Search results — keep the selected address clear of the panel and let the zoom finish before the popup adjusts the map.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

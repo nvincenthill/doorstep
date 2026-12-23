@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { verticalOverflow } from './detail-popup'
+import { searchOffset, verticalOverflow } from './detail-popup'
+
+describe('searchOffset', () => {
+  it('accounts for the sidebar and its left margin', () => {
+    expect(searchOffset({ left: 16, right: 356, height: 700 })).toEqual([178, 0])
+  })
+
+  it('moves the result above the bottom sheet', () => {
+    expect(searchOffset({ left: 0, right: 375, height: 390 })).toEqual([0, -195])
+  })
+})
 
 describe('verticalOverflow', () => {
   const map = { top: 0, bottom: 800 }

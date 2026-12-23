@@ -11,6 +11,11 @@ const POPUP_WIDTH = 320
 // a popup from the edge. Thus the free area must be 1.5 popups wide.
 export const POPUP_MIN_WIDTH = SIDEBAR_RIGHT_EDGE + EDGE_MARGIN + POPUP_WIDTH * 1.5 + EDGE_MARGIN
 
+// Center a search result in the space above the phone sheet or to the right of the sidebar.
+export function searchOffset(panel: Pick<DOMRectReadOnly, 'left' | 'right' | 'height'>): [number, number] {
+  return panel.left === 0 ? [0, -panel.height / 2] : [panel.right / 2, 0]
+}
+
 export function createDetailPopup(): Popup {
   return new Popup({
     closeButton: false,
@@ -41,6 +46,13 @@ export function verticalOverflow(popup: VerticalBounds, map: VerticalBounds): nu
 
 // MapLibre selects the side of the popup, but on a short screen neither the top nor the bottom has space.
 export function panPopupIntoView(map: MapLibreMap, popup: Popup): void {
+  // A pan during the flight to an address would cancel the zoom.
+  if (map.isMoving()) {
+    map.once('moveend', () => {
+      if (popup.isOpen()) panPopupIntoView(map, popup)
+    })
+    return
+  }
   const overflow = verticalOverflow(popup.getElement().getBoundingClientRect(), map.getContainer().getBoundingClientRect())
   if (overflow !== 0) map.panBy([0, overflow])
 }

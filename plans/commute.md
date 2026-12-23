@@ -181,8 +181,12 @@ Run the checks for the language after each step (typecheck, lint and tests, or r
   - Change: AC Transit has 765 trips on the selected day, because the school lines do not run in the holiday.
 - [x] 3. Write the files. Test that the cell order matches the hexagon files. Check the total size against the budget.
   - Result: 4.4 MB gzip in total, below the budget.
-- [ ] 4. Add the decoder and the search in TypeScript, with tests on a small graph for each mode, a one-way street, a transfer and an address with no route. Test that the legs of a trip add up to its total.
-- [ ] 5. Compare 5 transit trips with a trip planner. Include one with a transfer and one that starts with a walk to BART. If the median error is more than 25 %, stop and review the model.
+- [x] 4. Add the decoder and the search in TypeScript, with tests on a small graph for each mode, a one-way street, a transfer and an address with no route. Test that the legs of a trip add up to its total.
+  - Result: one search takes 5 to 100 ms in Node, and the decode takes 55 ms.
+- [x] 5. Compare 5 transit trips with a trip planner. Include one with a transfer and one that starts with a walk to BART. If the median error is more than 25 %, stop and review the model.
+  - Result: eight trips against the Transitous planner, from "ready to leave" to the arrival, for four or six start times between 7:00 and 8:45. The median error is 14 %, and the range is 1 to 40 %.
+  - The largest error is San Mateo to Palo Alto (model 43 min, planner 31 min). The planner samples were 30 minutes apart, the same as the trains, so they all had the same short wait. The model uses the average wait of 15 minutes.
+  - The planner has no BART trains on January 13, so the comparison uses January 6.
 - [ ] 6. Add the worker and the loading and error states. Discard an old result if the user changes the address or the mode during a search.
 - [ ] 7. Add the commute rule to the score, the paint expression and the summary, with tests for a time equal to the limit.
 - [ ] 8. Add the panel group, the work marker, and the commute total and legs in the details. Round the legs so that they add up to the total.

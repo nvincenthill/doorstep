@@ -22,12 +22,15 @@ export interface HexTable {
   readonly codes: Uint8Array
 }
 
+// The distance columns that hexes and addresses share.
+export type DistanceColumns = Pick<HexTable, 'count' | 'distanceStep' | 'codes'>
+
 const BYTES_PER_CELL_ID = 8
 // The pipeline stops each walk at 1500 m. A larger value means "too far".
 export const MAX_WALK_METERS = 1500
 const GZIP_MAGIC = [0x1f, 0x8b] as const
 
-function hasSameAmenityOrder(value: unknown): boolean {
+export function hasSameAmenityOrder(value: unknown): boolean {
   return (
     isUnknownArray(value) &&
     value.length === AMENITIES.length &&
@@ -86,11 +89,11 @@ export function decodeHexes(meta: HexMeta, bytes: Uint8Array): HexTable {
   }
 }
 
-export function distanceAt(table: HexTable, amenityIndex: number, index: number): number {
+export function distanceAt(table: DistanceColumns, amenityIndex: number, index: number): number {
   return (table.codes[amenityIndex * table.count + index] ?? 0) * table.distanceStep
 }
 
-export function walkDistanceAt(table: HexTable, amenityIndex: number, index: number): number | null {
+export function walkDistanceAt(table: DistanceColumns, amenityIndex: number, index: number): number | null {
   const distance = distanceAt(table, amenityIndex, index)
   return distance <= MAX_WALK_METERS ? distance : null
 }

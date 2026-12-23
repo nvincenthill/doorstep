@@ -5,6 +5,7 @@ import h3
 import numpy as np
 
 from amenities import AMENITY_TYPES
+from build_addresses import CHUNK_RESOLUTION, write_address_chunks
 from build_network import Network, build_network, query_segments
 from geo import project
 from network import distances_from_sources
@@ -71,18 +72,39 @@ def cell_centers(cells: list[str]) -> np.ndarray:
 
 
 def query_addresses() -> dict[str, np.ndarray]:
-    """Each distinct address point, with its cell at both resolutions."""
+    """Each address once, with its text and its cell at each resolution.
+
+    The units of one building share a number and a street, so they become one
+    address at the mean of their points.
+    """
     addresses = theme_path("addresses", "address")
     query = f"""
-        SELECT DISTINCT
-            ST_X(geometry) AS lon,
-            ST_Y(geometry) AS lat,
-            h3_latlng_to_cell(ST_Y(geometry), ST_X(geometry), {DETAIL_RESOLUTION})
+        WITH grouped AS (
+            SELECT
+                number,
+                street,
+                address_levels[2].value AS city,
+                avg(ST_X(geometry)) AS lon,
+                avg(ST_Y(geometry)) AS lat
+            FROM read_parquet('{addresses}', hive_partitioning = 1)
+            WHERE {bbox_where_clause(BAY_AREA_BBOX)}
+                AND number IS NOT NULL
+                AND street IS NOT NULL
+                AND address_levels[2].value IS NOT NULL
+            GROUP BY ALL
+        )
+        SELECT
+            number,
+            street,
+            city,
+            lon,
+            lat,
+            h3_latlng_to_cell(lat, lon, {DETAIL_RESOLUTION})
                 AS cell_{DETAIL_RESOLUTION},
-            h3_latlng_to_cell(ST_Y(geometry), ST_X(geometry), {OVERVIEW_RESOLUTION})
-                AS cell_{OVERVIEW_RESOLUTION}
-        FROM read_parquet('{addresses}', hive_partitioning = 1)
-        WHERE {bbox_where_clause(BAY_AREA_BBOX)}
+            h3_latlng_to_cell(lat, lon, {OVERVIEW_RESOLUTION})
+                AS cell_{OVERVIEW_RESOLUTION},
+            h3_latlng_to_cell(lat, lon, {CHUNK_RESOLUTION}) AS cell_{CHUNK_RESOLUTION}
+        FROM grouped
         ORDER BY cell_{DETAIL_RESOLUTION}, lon, lat
     """
     return h3_connection().sql(query).fetchnumpy()
@@ -177,6 +199,7 @@ def main() -> None:
         )
         codes = hex_codes(address_cells, address_codes, centers)
         write_resolution(resolution, cells[resolution], codes)
+    write_address_chunks(addresses, address_codes)
 
 
 if __name__ == "__main__":

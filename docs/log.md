@@ -39,3 +39,4 @@
 - 2026-12-23 12:52 — Keep 10 m steps above 1 km so two distances on opposite sides of a limit do not look equal.
 - 2026-12-23 12:52 — The popup moves when filters add rows or the window shrinks so the links stay accessible. Verified in Chromium at 1280, 1024, 375 and 320 px.
 - 2026-12-23 12:57 — Give each filter group its own controls. Show each map color beside the match count so the user can compare results. Checked both sliders, the keyboard and layouts from 320 to 1440 px.
+- 2026-12-23 12:57 — Address chunks by H3 resolution-6 cell (798 files, 31 MB gzip in total), loaded only when needed. An address takes its avoid distances from its 66 m hex, because a separate search adds 40 % to the files for a change smaller than the 50 m avoid step.

@@ -46,7 +46,12 @@
   - Result: the full build takes 126 s and 5.0 GB peak memory. The cell order is the same, so the avoid files did not change. Gzip size: 1.76 MB (66 m) and 0.34 MB (175 m), smaller than before.
   - Walk ÷ straight line, median 1.4 to 1.6. The share of 66 m hexes within 500 m of a grocery store went from 23.1 % to 11.1 %.
   - Change: the panel must also use the walk distance, or it disagrees with the map. It now reads the walk distance from the hex table. The place name stays the nearest place in a straight line.
-- [ ] 4. Address chunks and the street index, with a format test that Python and TypeScript agree on.
+- [x] 4. Address chunks and the street index, with a format test that Python and TypeScript agree on.
+  - Result: 3,194,252 addresses (the units of a building become one address) in 798 chunks. Biggest chunk (central SF, 92k addresses): 676 kB binary and 147 kB text, gzip. All chunks: 24 MB binary and 7 MB text, gzip. Street index: 147k streets in 328 cities, 0.8 MB gzip. The full build takes 140 s and 5.7 GB peak memory.
+  - Each address is 12 bytes: a 16-bit longitude and latitude step across its chunk box (about 0.1 m) and 8 walk bytes.
+  - Change: the avoid distance of an address comes from its 66 m hex in the browser, not from a new search for each address. The error is about the size of the 50 m avoid step, and the address files stay 40 % smaller.
+  - Data: the city is the second `address_levels` value (`postal_city` is empty). Some Contra Costa addresses have a numeric code there; they show no city. Street names are upper case in some sources, so the pipeline changes them to "21st St" form.
+  - The hex value is now the median of these grouped addresses, so 5 % of the hex values changed by a few meters.
 - [ ] 5. Address dots and the address detail panel, with avoid distances and Zillow links.
 - [ ] 6. Address search.
 - [ ] 7. Summary in addresses, README, deploy.

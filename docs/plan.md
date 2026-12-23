@@ -1,4 +1,4 @@
-# Livable Radius — SF Bay Area
+# Doorstep — SF Bay Area
 
 ## Goal
 Show a person which parts of the SF Bay Area put all the amenities that they select (for example a grocery store, a gym, a coffee shop and a park) within a radius that they set.

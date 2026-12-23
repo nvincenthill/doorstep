@@ -1,4 +1,4 @@
-# Livable Radius — SF Bay Area
+# Doorstep — SF Bay Area
 
 **Pick the places you want near home, such as a grocery store, a gym, a coffee shop and a park. Set a walk radius. The map shows every part of the Bay Area where all of them are within reach.**
 

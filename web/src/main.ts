@@ -136,6 +136,8 @@ const ui = {
   infoButton: requireElement('info-button', HTMLButtonElement),
   infoDialog: requireElement('info-dialog', HTMLDialogElement),
   avoidSection: requireElement('avoid-section', HTMLDetailsElement),
+  resultsToggle: requireElement('results-toggle', HTMLButtonElement),
+  results: requireElement('map-results', HTMLElement),
   summaryTip: requireElement('summary-tip', HTMLParagraphElement),
   radiusGroup: requireElement('radius-group', HTMLDivElement),
   radius: requireElement('radius', HTMLInputElement),
@@ -296,14 +298,11 @@ function sliderRange(input: HTMLInputElement): SliderRange {
   return { min: input.min, max: input.max, step: input.step }
 }
 
-function render(context: AppContext, state: AppState, update: (next: AppState) => void, rowHandlers: AmenityListHandlers): void {
+function renderResults(context: AppContext, state: AppState): void {
+  // Skip the count across all hexagons while the results are hidden.
+  if (ui.results.hidden) return
   const { selection } = state
-  setMatchColor(context.map, fillColorExpression(selection))
-  const detail = describeSelected(context, state)
-  setSelectedCell(context.map, detail?.kind === 'hex' ? detail.cell : null)
-  setSelectedAddress(context.map, detail?.kind === 'address' ? detail.position : null)
-  renderFilters(state, rowHandlers)
-  ui.summaryTip.hidden = detail !== null || !hasFilter(selection)
+  ui.summaryTip.hidden = state.selected !== null || !hasFilter(selection)
   const { counts, addresses } = summarize(
     context.detail.hexes,
     context.detail.avoid,
@@ -312,6 +311,16 @@ function render(context: AppContext, state: AppState, update: (next: AppState) =
     state.commute.times?.detail ?? null,
   )
   renderSummary(ui.summaryHeadline, ui.summaryDetail, ui.legend, counts, selection, context.hexAreaKm2, addresses)
+}
+
+function render(context: AppContext, state: AppState, update: (next: AppState) => void, rowHandlers: AmenityListHandlers): void {
+  const { selection } = state
+  setMatchColor(context.map, fillColorExpression(selection))
+  const detail = describeSelected(context, state)
+  setSelectedCell(context.map, detail?.kind === 'hex' ? detail.cell : null)
+  setSelectedAddress(context.map, detail?.kind === 'address' ? detail.position : null)
+  renderFilters(state, rowHandlers)
+  renderResults(context, state)
   const commute = describeCommute(state, selectedSpot(context, detail))
   renderDetail(ui.detail, detail, selection, commute, () => update({ ...state, selected: null }))
   placeDetail(context, detail)
@@ -383,6 +392,16 @@ function startApp(context: AppContext, initial: AppState): void {
   createPicker(toggleAmenity)
   startDialog(ui.picker, ui.addAmenity)
   startDialog(ui.infoDialog, ui.infoButton)
+  ui.resultsToggle.addEventListener('click', () => {
+    const show = ui.results.hidden
+    ui.results.hidden = !show
+    ui.resultsToggle.setAttribute('aria-expanded', String(show))
+    ui.resultsToggle.textContent = show ? 'Hide results' : 'Show results'
+    if (show) {
+      renderResults(context, state)
+      ui.results.scrollIntoView({ block: 'nearest' })
+    }
+  })
   createChips(ui.avoidChips, AVOID_LABELS, AVOID_TYPES, (type) =>
     update({ ...state, selection: selectAvoidType(state.selection, type) }),
   )

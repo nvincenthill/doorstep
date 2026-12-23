@@ -26,7 +26,7 @@
 - Selected amenities show as a list of rows: an icon, a name and a distance ("500 m", or "300 m" in the accent color when it has its own distance). A click on a row opens a small slider in the row. Only one row is open at a time.
 - An "+ Add amenity" button opens a sheet with all 19 amenities in 4 groups: Daily needs, Health and family, Outdoors and fitness, Going out (restaurant, coffee, bar, movie theater). The selected ones have a check mark.
 - "Places to avoid" becomes one collapsed row with a count ("2 selected · 1 km"). It opens when you click it.
-- The summary sticks to the bottom of the sidebar, so the result is always in view.
+- The summary starts closed. "Show results" opens the latest counts and the map key below the filters.
 - The footnote and "How distances work" move into an "i" button in the header.
 - Phone: the same rows in the bottom sheet. The "Add" sheet fills the screen.
 
@@ -47,11 +47,11 @@
 - [x] 3. A distance for each amenity in `Selection`, the scoring and the detail panel, with tests.
   - `radiusOverrides` and `radiusFor` in `scoring.ts`, and `setAmenityRadius` in `selection.ts`. A removed amenity forgets its limit. The detail row shows "Coffee · up to 300 m" for an own limit.
   - The test fixture now takes named distances, so the tests do not depend on the amenity order.
-- [x] 4. Sidebar: amenity rows, the "Add" sheet, the collapsed avoid row, the sticky summary and the info button.
+- [x] 4. The sidebar has amenity rows, the "Add" sheet, the collapsed avoid row, the results button and the info button.
   - `amenity-list.ts` builds the rows again only when the list or the open row changes, so a slider keeps its drag. An own limit shows as an accent pill, and the default slider hint says "The others".
   - "Places to avoid" and "Commute" are `<details>` sections with a short state in the title ("1 selected · 1.0 km", "Transit · 30 min").
   - The "Add" sheet and the info sheet are native `<dialog>` elements (focus stays inside, Escape closes). On a phone they fill the screen.
-  - Change from the plan: on a phone the summary is not sticky. It goes first, under the header, because a sticky summary covered most of the short bottom sheet.
+  - The user asked to hide the summary by default. The same button opens and closes the summary on desktop and phone.
   - The Overture credit is now also in the map credit line, because the footer moved into the info sheet.
 - [x] 5. The selection in the URL, with tests for the parse and the write.
   - `url-state.ts`: `selectionToHash` and `selectionFromHash`. A bad part of a link falls back to its default, and the good parts stay. A place to avoid wins over its paired amenity. The work address is never in the URL.
@@ -65,4 +65,4 @@
 ## Status
 Done. Nothing is pushed.
 
-Summary: there are 19 amenities. "School" is now elementary and high school, dog parks are their own type, and 10 types are new. Each selected amenity is a row in "Near home", and a click on a row sets its own walk limit. An "Add" sheet in four groups adds the others. "Places to avoid" and "Commute" fold away. On a desktop the result stays in view at the bottom, and on a phone it sits at the top of the sheet. The page URL holds the filters, so a search can be shared. The data grew: the hex file is 3.1 MB gzip and the address chunks 37 MB, so the place names now load after the map shows.
+There are 19 amenities. Elementary school and high school have separate rows. Dog parks have their own type. Select a row in "Amenities" to set its walk limit. "Add" opens four groups of choices. Each name fits on one line. "Places to avoid", "Commute" and the summary start closed. The page URL holds the filters, so a user can share a search. The hex file is 3.1 MB gzip and the address chunks total 37 MB. Place names load after the map appears.

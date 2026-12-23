@@ -125,12 +125,15 @@
         </div>
       </details>
 
-      <section class="group summary" aria-live="polite" aria-label="Map results">
-        <p id="summary-headline" class="summary-headline">Loading…</p>
-        <p id="summary-detail" class="summary-hint" hidden></p>
-        <div id="legend" class="legend"></div>
-        <p id="summary-tip" class="summary-tip">Click the map for the nearby places and homes.</p>
-      </section>
+      <div class="group">
+        <button type="button" id="results-toggle" class="text-button results-toggle" aria-expanded="false" aria-controls="map-results">Show results</button>
+        <section id="map-results" class="group summary" aria-live="polite" aria-label="Map results" hidden>
+          <p id="summary-headline" class="summary-headline"></p>
+          <p id="summary-detail" class="summary-hint" hidden></p>
+          <div id="legend" class="legend"></div>
+          <p id="summary-tip" class="summary-tip">Click the map for nearby places and homes.</p>
+        </section>
+      </div>
 
       <div id="detail-slot" class="detail-slot">
         <section id="detail" class="group detail" hidden aria-live="polite"></section>

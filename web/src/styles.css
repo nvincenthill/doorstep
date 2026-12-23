@@ -387,11 +387,8 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 1px 4px #15264a30;
 }
 
-/* The result stays in view while the filters above it scroll. */
 .summary {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
+  scroll-margin-bottom: 12px;
   padding: 12px 14px 14px;
   gap: 10px;
   border-radius: 12px;
@@ -895,6 +892,17 @@ input[type='range']::-moz-range-thumb {
   background: var(--accent-soft);
 }
 
+.results-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  border: 1px solid var(--control-border);
+  background: var(--control);
+  font-size: 14px;
+}
+
 .add-button {
   display: flex;
   align-items: center;
@@ -970,6 +978,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .row-main::after,
+.results-toggle::after,
 .disclosure summary::after {
   content: '';
   width: 7px;
@@ -980,6 +989,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .row-main[aria-expanded='true']::after,
+.results-toggle[aria-expanded='true']::after,
 .disclosure[open] summary::after {
   transform: translateY(2px) rotate(-135deg);
 }
@@ -1276,18 +1286,15 @@ input[type='range']::-moz-range-thumb {
     min-height: 38px;
   }
 
-  .row-main {
+  .disclosure {
+    padding-top: 6px;
+  }
+
+  .disclosure summary,
+  .add-button,
+  .row-main,
+  .row-remove {
     min-height: 44px;
-  }
-
-  /* The sheet is short, so the result goes first, under the header, and does not cover the filters. */
-  .panel-header {
-    order: -2;
-  }
-
-  .summary {
-    position: static;
-    order: -1;
   }
 
   .sheet,

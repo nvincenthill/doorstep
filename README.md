@@ -10,17 +10,17 @@ When you look for a place to live, the question is rarely "is this a good neighb
 Overture Maps is a good fit for this. Its `places` theme has consistent categories and confidence scores across nine counties. Its `buildings` theme tells us where people can live.
 
 ## How to use it
-1. "Near home" lists the selected places (grocery, park, gym and coffee by default). Click "Add" for the other types in four groups: daily needs, health and family, outdoors and fitness, and going out. Click × on a row to remove it.
+1. "Amenities" lists the selected places (grocery, park, gym and coffee by default). Click "Add" to choose from 19 amenities in four groups. Click × on a row to remove it.
 2. Move the "Walk up to" slider (200–1500 m). The panel shows the walk time.
 3. To give one place its own distance, click its row and move the slider in the row, for example coffee within 250 m and the rest within 800 m. "Use default" removes it.
-4. Open "Places to avoid" and select places (airport, power plant, freeway, rail track, industrial area, landfill or quarry, school, bar or nightclub). Then set the minimum distance (200 m to 5 km). The map removes the hexagons that are too close. A place cannot be in both lists: if you avoid schools, the two school types leave "Near home".
+4. Open "Places to avoid" and select the places you want to avoid. Set the minimum distance (200 m to 5 km). The map removes the hexagons that are too close. If you avoid schools, the app removes both school types from "Amenities".
 5. Copy the page URL to share the search. It holds the places, their distances and the places to avoid, but not the work address.
 6. Open "Commute" and type a work address. Choose walk, drive or transit, and set the longest commute (10 to 90 min). The map removes the hexagons with a longer commute.
-7. Full-match hexagons have everything. Light blue hexagons have some of it. The summary gives the total area that matches and about how many addresses are in it.
+7. Green hexagons match all your filters. Blue hexagons match some of them. Click "Show results" for the area, address estimate and map key. Click "Hide results" to close the summary.
 8. Click a hexagon to see the walk distance to each type, with the name of the nearest place. With a work address, the details also show the commute and its parts, for example a walk, a wait, a BART ride and a walk.
 9. Zoom in to street level (zoom 15). Each address is a dot in the same colors. Click a dot for the walk distances of that address.
 10. Or type an address in "Find an address". The map flies to it and selects it. If the number does not exist, the app shows the nearest number on that street.
-11. Click "This address", "For rent" or "For sale" to open Zillow in a new tab. The rent and sale links use a rectangle around the hexagon, so the area is a little larger than the hexagon.
+11. Click "View this address", "For rent" or "For sale" to open Zillow in a new tab. The rent and sale links use a rectangle around the hexagon, so the area is a little larger than the hexagon.
 
 ## How it works
 ```

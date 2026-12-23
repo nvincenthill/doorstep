@@ -45,3 +45,4 @@
 - 2026-12-23 13:06 — The user confirmed that the Zillow links are good, so the URL format stays as it is.
 - 2026-12-23 13:09 — Use green for a full match on the map, in the key and on each complete popup score. Keep the steps of blue for partial matches.
 - 2026-12-23 13:09 — Darker water, fainter roads and stronger label outlines keep small matches visible at Bay Area scale. The fill fades at street scale. Checked both themes at zoom levels 9 to 17 in Chromium.
+- 2026-12-23 13:11 — Give the address link a full row so it does not crowd the two nearby searches. All three links have a height of 44 px. Checked both themes and widths from 320 to 1280 px.

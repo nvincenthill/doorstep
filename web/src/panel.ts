@@ -199,9 +199,9 @@ function listingLink(text: string, href: string): HTMLElement {
 
 function listingSection(detail: Detail): HTMLElement {
   const bounds = cellBounds(detail.cell)
-  const addressLink = detail.kind === 'address' ? [listingLink('This address', zillowAddressUrl(detail.label))] : []
+  const addressLink = detail.kind === 'address' ? [listingLink('View this address', zillowAddressUrl(detail.label))] : []
   return element('section', { className: 'detail-listings' }, [
-    element('h2', { text: 'Nearby homes on Zillow' }),
+    element('h2', { text: detail.kind === 'address' ? 'Homes on Zillow' : 'Nearby homes on Zillow' }),
     element('div', { className: 'listing-links' }, [
       ...addressLink,
       listingLink('For rent', zillowUrl(bounds, 'rent')),

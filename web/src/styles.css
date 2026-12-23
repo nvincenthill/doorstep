@@ -721,17 +721,18 @@ input[type='range']::-moz-range-thumb {
 }
 
 .listing-links {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
 .listing-link {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
+  padding: 10px 14px;
   border-radius: 9px;
   background: var(--accent-soft);
   color: var(--accent);
@@ -740,16 +741,23 @@ input[type='range']::-moz-range-thumb {
   text-decoration: none;
 }
 
-.listing-links:has(:nth-child(3)) .listing-link:first-child {
-  flex: 1.45;
-}
-
 .listing-link::after {
   content: '↗' / '';
 }
 
 .listing-link:hover {
   background: var(--accent-hover);
+}
+
+/* Only the address popup has a third link. */
+.listing-link:first-child:nth-last-child(3) {
+  grid-column: 1 / -1;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.listing-link:first-child:nth-last-child(3):hover {
+  background: color-mix(in srgb, var(--accent) 85%, var(--ink));
 }
 
 .footnote {
@@ -837,10 +845,6 @@ input[type='range']::-moz-range-thumb {
 
   .avoid-chips .chip {
     min-height: 38px;
-  }
-
-  .listing-link {
-    min-height: 44px;
   }
 
   .status {

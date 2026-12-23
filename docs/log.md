@@ -54,3 +54,4 @@
 - 2026-12-23 13:34 — The commute map colors change after the worker answers (0.2 to 0.8 s in Chromium). An answer to an old address or mode is discarded.
 - 2026-12-23 13:34 — The address search now matches the county short forms (Av, Wy, Ci, Te, Bl, Lp). Before this, "College Ave, Oakland" found no street.
 - 2026-12-23 13:48 — Give each amenity a full row in its group. Keep keyboard focus on the edit controls. All 19 names fit on one line at 320 to 1440 px, even with a 1.45 km limit.
+- 2026-12-23 — Amenities: 19 types, and each can have its own walk limit. The data grew 75 % for the hexes, so the place names load after the map. On a phone the summary goes first, because a sticky summary hid the short sheet.

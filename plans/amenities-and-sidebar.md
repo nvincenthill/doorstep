@@ -57,8 +57,12 @@
   - `url-state.ts`: `selectionToHash` and `selectionFromHash`. A bad part of a link falls back to its default, and the good parts stay. A place to avoid wins over its paired amenity. The work address is never in the URL.
   - Checked in a browser: a link opens its rows, own limits and the avoid section, and four changes added no history steps.
   - A change of only the `#` part in an open tab does not apply the new link. A new tab or a reload does.
-- [ ] 6. A check at desktop and phone width in both themes, then the README and the docs.
+- [x] 6. A check at desktop and phone width in both themes, then the README and the docs.
+  - Checked with screenshots at 1400 × 900 and 390 × 844 in both themes: the rows, an open row with its own limit, the "Add" sheet, the info sheet, a shared link and the address search. No errors in the console.
+  - The README and `docs/plan.md` describe the 19 amenities, the own limits and the shared URL.
 
 
 ## Status
-In progress: steps 1 to 5 are committed. Next is the final check and the docs (step 6).
+Done. Nothing is pushed.
+
+Summary: there are 19 amenities. "School" is now elementary and high school, dog parks are their own type, and 10 types are new. Each selected amenity is a row in "Near home", and a click on a row sets its own walk limit. An "Add" sheet in four groups adds the others. "Places to avoid" and "Commute" fold away. On a desktop the result stays in view at the bottom, and on a phone it sits at the top of the sheet. The page URL holds the filters, so a search can be shared. The data grew: the hex file is 3.1 MB gzip and the address chunks 37 MB, so the place names now load after the map shows.

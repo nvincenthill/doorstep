@@ -29,8 +29,11 @@ Show a person which parts of the SF Bay Area put all the amenities that they sel
 - Distance is measured from the hex center, in 10 m steps. The error is about 66 m or less when zoomed in. The UI tells the user this.
 - Amenity types and their Overture source (`basic_category` or `taxonomy.primary`; the old `categories` column does not exist now):
   - grocery: `taxonomy.primary` like `%grocery_store`, `wholesale_grocer`, `warehouse_club_store`, plus a brand allowlist (Trader Joe's and Whole Foods are mostly `specialty_foods_store`).
-  - gym: `gym`, `fitness_studio`, `cycle_studio`. coffee: `coffee_shop`, `cafe`. park: `park`, `dog_park`.
-  - pharmacy: `pharmacy_and_drug_store`. school: elementary, middle and high school. library: `library`.
+  - gym: `gym`, `fitness_studio`, `cycle_studio`. coffee: `coffee_shop`, `cafe`. park: `park`. dog park: `dog_park`.
+  - pharmacy: `pharmacy_and_drug_store`. elementary school: elementary and middle school. high school: `high_school`. library: `library`.
+  - convenience store, bank (`bank_or_credit_union`), farmers market, movie theater and bar: their `basic_category`. restaurant: `restaurant`, `casual_eatery`, `fast_food_restaurant`.
+  - childcare: `preschool`, `day_care_preschool`, `child_care_and_day_care`. swimming pool: `taxonomy.primary` `swimming_pool` (not swimming teachers).
+  - doctor or urgent care: primary care, urgent care, emergency care (not ambulances), hospitals and pediatric clinics. See `plans/amenities-and-sidebar.md`.
   - transit: `train_station`, `light_rail_and_subway_station`, `metro_station`. Overture has no bus stops, so the UI label is "Rail station".
 - The script drops places with confidence below 0.5 and places that are `permanently_closed`. Duplicates do not change the nearest distance, so the script keeps them.
 - Distances use a local equirectangular projection at latitude 37.9 (error < 0.5 % in the area).

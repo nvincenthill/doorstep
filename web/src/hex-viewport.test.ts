@@ -6,7 +6,7 @@ import { cellBounds, computeCenters, containsBounds, indexesInBounds, padBounds,
 
 const sf = latLngToCell(37.7615, -122.4216, 10)
 const oakland = latLngToCell(37.8044, -122.2712, 10)
-const centers = computeCenters(makeHexTable([sf, oakland], [[], []]))
+const centers = computeCenters(makeHexTable([sf, oakland], [{}, {}]))
 const sfView = { west: -122.45, south: 37.74, east: -122.4, north: 37.78 }
 
 describe('indexesInBounds', () => {

@@ -7,7 +7,7 @@ import { makeAvoidTable } from './avoid-table-fixture'
 import type { Place } from './data'
 import { commuteSpot, describeAddress, describeHex, type HexGrid } from './hex-detail'
 import { hexCenter } from './hex-features'
-import { makeHexTable } from './hex-table-fixture'
+import { everyAmenityAt, makeHexTable } from './hex-table-fixture'
 import { groupPlacesByAmenity } from './nearest'
 import type { Selection } from './scoring'
 
@@ -19,13 +19,12 @@ const places: Place[] = [
   { name: 'Far Gym', amenity: 'gym', lon: center.lon, lat: center.lat + 0.02 },
 ]
 const placesByAmenity = groupPlacesByAmenity(places)
-// Walk distances in AMENITIES order: grocery, gym, coffee, park, pharmacy, school, transit, library.
-const walk = [0, 1510, 450, 0, 0, 0, 0, 1510]
+const walk = { ...everyAmenityAt(0), gym: 1510, coffee: 450, library: 1510 }
 const grids: HexGrid[] = [
-  { hexes: makeHexTable([overviewCell], [AMENITIES.map(() => 0)]), avoid: makeAvoidTable([{ airport: 2000 }]) },
+  { hexes: makeHexTable([overviewCell], [everyAmenityAt(0)]), avoid: makeAvoidTable([{ airport: 2000 }]) },
   { hexes: makeHexTable([cell], [walk]), avoid: makeAvoidTable([{ airport: 950, freeway: 1000 }]) },
 ]
-const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000, maxCommute: null }
+const empty: Selection = { amenities: [], radius: 500, radiusOverrides: {}, avoid: [], avoidRadius: 1000, maxCommute: null }
 
 describe('describeHex', () => {
   it('reports the nearest place and whether its walk distance is within the radius', () => {
@@ -52,9 +51,14 @@ describe('describeHex', () => {
     expect(detail.avoid).toEqual([])
   })
 
+  it('uses the amenity limit for that amenity', () => {
+    const selection = { ...empty, amenities: ['coffee'] as const, radiusOverrides: { coffee: 400 } }
+    expect(describeHex(cell, grids, selection, placesByAmenity).amenities[0]).toMatchObject({ radius: 400, withinRadius: false })
+  })
+
   it('handles an amenity with no places', () => {
     const detail = describeHex(cell, grids, { ...empty, amenities: ['library'] }, placesByAmenity)
-    expect(detail.amenities).toEqual([{ amenity: 'library', nearest: null, walkDistance: null, withinRadius: false }])
+    expect(detail.amenities).toEqual([{ amenity: 'library', nearest: null, walkDistance: null, radius: 500, withinRadius: false }])
     expect(detail.metCount).toBe(0)
   })
 

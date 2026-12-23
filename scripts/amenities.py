@@ -1,14 +1,26 @@
 import re
 
+# The order is the byte order of the hex and address files.
 AMENITY_TYPES: tuple[str, ...] = (
     "grocery",
-    "gym",
-    "coffee",
-    "park",
+    "convenience",
     "pharmacy",
-    "school",
+    "bank",
+    "farmers_market",
     "transit",
+    "doctor",
+    "childcare",
+    "elementary_school",
+    "high_school",
     "library",
+    "park",
+    "dog_park",
+    "gym",
+    "swimming_pool",
+    "restaurant",
+    "coffee",
+    "bar",
+    "movie_theater",
 )
 
 MIN_CONFIDENCE = 0.5
@@ -49,12 +61,26 @@ BASIC_CATEGORY_TO_AMENITY = {
     "coffee_shop": "coffee",
     "cafe": "coffee",
     "park": "park",
-    "dog_park": "park",
+    "dog_park": "dog_park",
     "pharmacy_and_drug_store": "pharmacy",
-    "elementary_school": "school",
-    "middle_school": "school",
-    "high_school": "school",
+    # Many Bay Area schools teach kindergarten to grade 8 in one building.
+    "elementary_school": "elementary_school",
+    "middle_school": "elementary_school",
+    "high_school": "high_school",
     "library": "library",
+    "convenience_store": "convenience",
+    "bank_or_credit_union": "bank",
+    "farmers_market": "farmers_market",
+    "preschool": "childcare",
+    "primary_care_or_general_clinic": "doctor",
+    "urgent_care_clinic": "doctor",
+    "pediatric_clinic": "doctor",
+    "hospital": "doctor",
+    "movie_theater": "movie_theater",
+    "bar": "bar",
+    "restaurant": "restaurant",
+    "casual_eatery": "restaurant",
+    "fast_food_restaurant": "restaurant",
 }
 
 TAXONOMY_TO_AMENITY = {
@@ -63,6 +89,12 @@ TAXONOMY_TO_AMENITY = {
     "train_station": "transit",
     "light_rail_and_subway_station": "transit",
     "metro_station": "transit",
+    "day_care_preschool": "childcare",
+    "child_care_and_day_care": "childcare",
+    # The basic category also holds ambulance services, which are not care.
+    "emergency_or_urgent_care_facility": "doctor",
+    # The basic category also holds swimming teachers.
+    "swimming_pool": "swimming_pool",
 }
 
 

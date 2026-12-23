@@ -1,5 +1,6 @@
 from shapely import LineString
 
+from amenities import AMENITY_TYPES
 from avoid import (
     freeway_name,
     is_active_site,
@@ -8,6 +9,7 @@ from avoid import (
     is_unpleasant_plant,
     surface_parts,
 )
+from build_avoid import SCHOOL_AMENITIES
 
 LINE = LineString([(0, 0), (100, 0)])
 
@@ -66,3 +68,8 @@ def test_surface_parts_cuts_the_tunnel() -> None:
 
 def test_surface_parts_of_a_full_tunnel_is_empty() -> None:
     assert surface_parts(LINE, [{"values": ["is_tunnel"], "between": None}]) == []
+
+
+def test_avoid_schools_cover_both_school_amenities() -> None:
+    assert SCHOOL_AMENITIES <= set(AMENITY_TYPES)
+    assert "school" not in AMENITY_TYPES

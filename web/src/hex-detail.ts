@@ -8,7 +8,7 @@ import type { CommuteSpot } from './commute-engine'
 import { findCellIndex, walkDistanceAt, type DistanceColumns, type HexTable } from './hex-binary'
 import { hexCenter } from './hex-features'
 import { findNearest, type NearestPlace, type PlacesByAmenity } from './nearest'
-import type { Selection } from './scoring'
+import { radiusFor, type Selection } from './scoring'
 
 export interface AmenityDetail {
   readonly amenity: Amenity
@@ -18,6 +18,8 @@ export interface AmenityDetail {
   // The walk distance, or null past MAX_WALK_METERS. For a hexagon it is the
   // median of its addresses.
   readonly walkDistance: number | null
+  // The amenity's own limit, or the default limit.
+  readonly radius: number
   readonly withinRadius: boolean
 }
 
@@ -110,8 +112,9 @@ function describeSpot(
   const amenities = selection.amenities.map((amenity) => {
     const nearest = findNearest(placesByAmenity.get(amenity) ?? [], position.lon, position.lat)
     const walkDistance = distances === undefined ? null : walkDistanceAt(distances, AMENITIES.indexOf(amenity), index)
-    const withinRadius = walkDistance !== null && walkDistance <= selection.radius
-    return { amenity, nearest, walkDistance, withinRadius }
+    const radius = radiusFor(selection, amenity)
+    const withinRadius = walkDistance !== null && walkDistance <= radius
+    return { amenity, nearest, walkDistance, radius, withinRadius }
   })
   const avoid = describeAvoid(source.avoidRow, selection)
   return {

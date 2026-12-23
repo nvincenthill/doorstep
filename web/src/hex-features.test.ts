@@ -3,24 +3,23 @@ import { describe, expect, it } from 'vitest'
 
 import { makeAvoidTable } from './avoid-table-fixture'
 import { allIndexes, hexCenter, hexFeature, hexFeatureCollection } from './hex-features'
-import { makeHexTable } from './hex-table-fixture'
+import { everyAmenityAt, makeHexTable } from './hex-table-fixture'
 
 const cell = latLngToCell(37.7615, -122.4216, 10)
-const table = makeHexTable([cell], [[140, 70, 110, 240, 430, 410, 330, 310]])
+const table = makeHexTable([cell], [{ grocery: 140, gym: 70, coffee: 110, park: 240, bar: 430, high_school: 410 }])
 const avoidTable = makeAvoidTable([{ airport: 0, school: 450 }])
 
 describe('hexFeature', () => {
   it('names each distance by amenity, in meters', () => {
     expect(hexFeature(table, avoidTable, 0).properties).toEqual({
       cell,
+      ...everyAmenityAt(1510),
       grocery: 140,
       gym: 70,
       coffee: 110,
       park: 240,
-      pharmacy: 430,
-      school: 410,
-      transit: 330,
-      library: 310,
+      bar: 430,
+      high_school: 410,
       avoid_airport: 0,
       avoid_power_plant: 5050,
       avoid_freeway: 5050,

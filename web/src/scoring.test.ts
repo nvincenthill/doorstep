@@ -2,24 +2,45 @@ import { describe, expect, it } from 'vitest'
 
 import { makeAvoidTable } from './avoid-table-fixture'
 import { makeHexTable } from './hex-table-fixture'
-import { ALL_MATCH_COLOR, NO_MATCH_COLOR, countMatches, countMet, fillColorExpression, partialColors, summarize } from './scoring'
+import { ALL_MATCH_COLOR, NO_MATCH_COLOR, countMatches, countMet, fillColorExpression, partialColors, radiusFor, summarize } from './scoring'
 import { themeValue } from './theme'
 
 const fullColor = themeValue(ALL_MATCH_COLOR.light, ALL_MATCH_COLOR.dark)
 
-// Order: grocery, gym, coffee, park, pharmacy, school, transit, library
 const table = makeHexTable(
   ['all', 'some', 'none'],
-  [
-    [100, 200, 300, 400, 900, 900, 1510, 900],
-    [100, 1510, 1510, 450, 1510, 1510, 1510, 1510],
-    [1510, 1510, 1510, 1510, 1510, 1510, 1510, 1510],
-  ],
+  [{ grocery: 100, gym: 200, coffee: 300, park: 400, pharmacy: 900, library: 900 }, { grocery: 100, park: 450 }, {}],
 )
 // The first hexagon is 900 m from a freeway. The second is inside an airport.
 const avoidTable = makeAvoidTable([{ freeway: 900 }, { airport: 0 }, {}])
-const noAvoid = { avoid: [], avoidRadius: 1000, maxCommute: null } as const
+const noAvoid = { avoid: [], avoidRadius: 1000, maxCommute: null, radiusOverrides: {} } as const
 const fourAmenities = { amenities: ['grocery', 'gym', 'coffee', 'park'] as const, radius: 500, ...noAvoid }
+
+describe('radiusFor', () => {
+  it('uses the amenity limit before the default', () => {
+    const selection = { ...fourAmenities, radiusOverrides: { coffee: 250 } }
+    expect(radiusFor(selection, 'coffee')).toBe(250)
+    expect(radiusFor(selection, 'gym')).toBe(500)
+  })
+})
+
+describe('an amenity with its own limit', () => {
+  const strictCoffee = { ...fourAmenities, radiusOverrides: { coffee: 250 } }
+
+  it('counts that amenity against its own limit only', () => {
+    expect(countMet(table, 0, strictCoffee)).toBe(3)
+    expect(countMet(table, 0, { ...fourAmenities, radiusOverrides: { coffee: 300 } })).toBe(4)
+  })
+
+  it('can be longer than the default', () => {
+    expect(countMet(table, 1, { ...fourAmenities, radius: 400, radiusOverrides: { park: 450 } })).toBe(2)
+  })
+
+  it('uses the same limit in the map expression', () => {
+    expect(JSON.stringify(fillColorExpression(strictCoffee))).toContain('["<=",["get","coffee"],250]')
+    expect(JSON.stringify(fillColorExpression(strictCoffee))).toContain('["<=",["get","gym"],500]')
+  })
+})
 
 describe('countMet', () => {
   it('counts the selected amenities within the radius', () => {
@@ -159,7 +180,7 @@ describe('fillColorExpression', () => {
   })
 
   it('hides the hexagons that are too close to an avoid type', () => {
-    const selection = { amenities: ['park'] as const, radius: 500, avoid: ['airport', 'school'] as const, avoidRadius: 2000, maxCommute: null }
+    const selection = { amenities: ['park'] as const, radius: 500, avoid: ['airport', 'school'] as const, avoidRadius: 2000, maxCommute: null, radiusOverrides: {} }
     expect(fillColorExpression(selection)).toEqual([
       'case',
       ['any', ['<', ['get', 'avoid_airport'], 2000], ['<', ['get', 'avoid_school'], 2000]],
@@ -179,7 +200,7 @@ describe('fillColorExpression', () => {
   })
 
   it('uses the full-match color when only avoid types are selected', () => {
-    const expression = fillColorExpression({ amenities: [], radius: 500, avoid: ['airport'], avoidRadius: 1000, maxCommute: null })
+    const expression = fillColorExpression({ ...noAvoid, amenities: [], radius: 500, avoid: ['airport'] })
     expect(expression).toEqual(['case', ['any', ['<', ['get', 'avoid_airport'], 1000]], NO_MATCH_COLOR, fullColor])
   })
 })

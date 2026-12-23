@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AmenityDetail } from './hex-detail'
-import { addressEstimate, legText, summaryHeadline, summaryHint, walkMeasurement } from './panel'
+import { addressEstimate, amenityLabel, legText, summaryHeadline, summaryHint, walkMeasurement } from './panel'
 import type { Selection } from './scoring'
 
-const empty: Selection = { amenities: [], radius: 500, avoid: [], avoidRadius: 1000, maxCommute: null }
+const empty: Selection = { amenities: [], radius: 500, radiusOverrides: {}, avoid: [], avoidRadius: 1000, maxCommute: null }
 const counts = { all: 100, some: 5 }
 
 describe('summaryHeadline', () => {
@@ -38,6 +38,7 @@ describe('walkMeasurement', () => {
     amenity: 'coffee',
     nearest: { place: { name: 'Cafe', amenity: 'coffee', lon: -122.4, lat: 37.7 }, distance: 250 },
     walkDistance: 440,
+    radius: 500,
     withinRadius: true,
   }
 
@@ -50,8 +51,20 @@ describe('walkMeasurement', () => {
     expect(walkMeasurement({ ...coffee, walkDistance: null })).toEqual({ distance: '> 1.5 km' })
   })
 
-  it('omits both values when there is no place in the data', () => {
-    expect(walkMeasurement({ ...coffee, nearest: null, walkDistance: null })).toEqual({ distance: '' })
+  it('gives the walk distance before the place names load', () => {
+    expect(walkMeasurement({ ...coffee, nearest: null })).toEqual({ distance: '440 m', time: '~6 min' })
+  })
+})
+
+describe('amenityLabel', () => {
+  const coffee: AmenityDetail = { amenity: 'coffee', nearest: null, walkDistance: 440, radius: 500, withinRadius: true }
+
+  it('shows an own limit next to the name', () => {
+    expect(amenityLabel({ ...coffee, radius: 300 }, 500)).toBe('Coffee · up to 300 m')
+  })
+
+  it('shows only the name with the default limit', () => {
+    expect(amenityLabel(coffee, 500)).toBe('Coffee')
   })
 })
 

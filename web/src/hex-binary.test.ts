@@ -28,7 +28,7 @@ describe('decodeHexes', () => {
   it('decodes cell ids and distances in meters', () => {
     const table = decodeHexes(meta, encode(codes))
     expect(table.cells).toEqual(cells)
-    expect(AMENITIES.map((_, amenityIndex) => distanceAt(table, amenityIndex, 0))).toEqual([0, 10, 20, 30, 40, 50, 60, 70])
+    expect(AMENITIES.map((_, amenityIndex) => distanceAt(table, amenityIndex, 0))).toEqual(AMENITIES.map((_, amenityIndex) => amenityIndex * 10))
     expect(AMENITIES.map((_, amenityIndex) => distanceAt(table, amenityIndex, 1))).toEqual(AMENITIES.map(() => 1510))
   })
 

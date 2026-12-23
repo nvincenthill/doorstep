@@ -152,15 +152,25 @@ function detailRow(
 }
 
 export function walkMeasurement(detail: AmenityDetail): Measurement {
-  if (detail.nearest === null) return { distance: '' }
   if (detail.walkDistance === null) return { distance: `> ${formatDistance(MAX_WALK_METERS)}` }
   return { distance: formatDistance(detail.walkDistance), time: `~${walkMinutes(detail.walkDistance)} min` }
 }
 
-function amenityRow(detail: AmenityDetail): HTMLElement {
+// The place names load after the map, so a walk distance with no name yet shows no "None" text.
+function placeText(detail: AmenityDetail): string | null {
+  if (detail.nearest !== null) return detail.nearest.place.name
+  return detail.walkDistance === null ? 'None within a 1.5 km walk' : null
+}
+
+export function amenityLabel(detail: AmenityDetail, defaultRadius: number): string {
+  const label = AMENITY_LABELS[detail.amenity]
+  return detail.radius === defaultRadius ? label : `${label} · up to ${formatDistance(detail.radius)}`
+}
+
+function amenityRow(detail: AmenityDetail, defaultRadius: number): HTMLElement {
   const status = detail.withinRadius ? 'met' : 'missed'
-  const placeText = detail.nearest?.place.name ?? 'None in the Bay Area data'
-  return detailRow(status, AMENITY_LABELS[detail.amenity], placeText, walkMeasurement(detail), amenityIcon(detail.amenity))
+  const label = amenityLabel(detail, defaultRadius)
+  return detailRow(status, label, placeText(detail), walkMeasurement(detail), amenityIcon(detail.amenity))
 }
 
 function avoidDistanceText(site: AvoidSite): string {
@@ -199,7 +209,8 @@ function amenitySection(detail: Detail, radius: number): ReadonlyArray<HTMLEleme
   if (detail.amenities.length === 0) return []
   const walk = detail.kind === 'hex' ? 'Median walk' : 'Walk'
   const rule = `${walk} up to ${formatDistance(radius)}`
-  const group = detailGroup('Amenities', rule, detail.metCount, detail.amenities.map(amenityRow))
+  const rows = detail.amenities.map((amenity) => amenityRow(amenity, radius))
+  const group = detailGroup('Amenities', rule, detail.metCount, rows)
   group.append(element('p', { className: 'detail-note', text: AMENITY_NOTES[detail.kind] }))
   return [group]
 }

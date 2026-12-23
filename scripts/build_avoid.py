@@ -121,9 +121,14 @@ def query_nightlife() -> list[Site]:
     ]
 
 
+SCHOOL_AMENITIES = {"elementary_school", "high_school"}
+
+
 def read_schools() -> list[Site]:
     places = json.loads((DATA_DIR / "places.json").read_text())["places"]
-    schools = [(name, lon, lat) for name, kind, lon, lat in places if kind == "school"]
+    schools = [
+        (name, lon, lat) for name, kind, lon, lat in places if kind in SCHOOL_AMENITIES
+    ]
     points = shapely.points(project(np.array([place[1:] for place in schools])))
     return [(place[0], point) for place, point in zip(schools, points, strict=True)]
 

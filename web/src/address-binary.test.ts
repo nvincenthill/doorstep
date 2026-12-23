@@ -56,11 +56,11 @@ describe('decodeAddressChunk', () => {
     expect(Array.from(chunk.lon)).toEqual([-122, -121])
     expect(chunk.lat[0]).toBeCloseTo(37.5, 4)
     expect(chunk.lat[1]).toBe(38)
-    expect(walkDistanceAt(chunk, AMENITIES.indexOf('coffee'), 1)).toBe(1020)
+    expect(walkDistanceAt(chunk, AMENITIES.indexOf('grocery'), 1)).toBe(1000)
   })
 
   it('rejects the wrong length', () => {
-    expect(() => decodeAddressChunk(info, 10, new Uint8Array(5))).toThrow(/expected 24/)
+    expect(() => decodeAddressChunk(info, 10, new Uint8Array(5))).toThrow(/expected 46/)
   })
 })
 

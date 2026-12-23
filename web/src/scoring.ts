@@ -8,11 +8,19 @@ import { themeValue } from './theme'
 
 export interface Selection {
   readonly amenities: ReadonlyArray<Amenity>
+  // The default walk limit, for each amenity without its own limit.
   readonly radius: number
+  readonly radiusOverrides: RadiusOverrides
   readonly avoid: ReadonlyArray<AvoidType>
   readonly avoidRadius: number
   // Null without a work address, or when the commute times are not ready.
   readonly maxCommute: number | null
+}
+
+export type RadiusOverrides = Readonly<Partial<Record<Amenity, number>>>
+
+export function radiusFor(selection: Selection, amenity: Amenity): number {
+  return selection.radiusOverrides[amenity] ?? selection.radius
 }
 
 export function hasFilter(selection: Selection): boolean {
@@ -51,8 +59,10 @@ interface Threshold {
 // A distance of code × step is within the radius when the code is at most
 // floor(radius / step), so the hot loop compares bytes and does no math.
 function thresholds(table: HexTable, selection: Selection): ReadonlyArray<Threshold> {
-  const maxCode = Math.floor(selection.radius / table.distanceStep)
-  return selection.amenities.map((amenity) => ({ offset: AMENITIES.indexOf(amenity) * table.count, maxCode }))
+  return selection.amenities.map((amenity) => ({
+    offset: AMENITIES.indexOf(amenity) * table.count,
+    maxCode: Math.floor(radiusFor(selection, amenity) / table.distanceStep),
+  }))
 }
 
 function metAt(table: HexTable, limits: ReadonlyArray<Threshold>, index: number): number {
@@ -158,7 +168,7 @@ export function partialColors(selectedCount: number): ReadonlyArray<MatchColor> 
 function metExpression(selection: Selection): ExpressionSpecification {
   const terms: ExpressionSpecification[] = selection.amenities.map((amenity) => [
     'case',
-    ['<=', ['get', amenity], selection.radius],
+    ['<=', ['get', amenity], radiusFor(selection, amenity)],
     1,
     0,
   ])

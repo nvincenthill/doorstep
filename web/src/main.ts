@@ -86,13 +86,14 @@ interface AppState {
   readonly commute: CommuteState
   readonly selectedLegs: SelectedLegs | null
   readonly selected: Selected | null
+  // Empty until the names load after the first paint.
+  readonly places: PlacesByAmenity
 }
 
 interface AppData {
   readonly overview: HexGrid
   readonly detail: HexGrid
   readonly detailCenters: HexCenters
-  readonly placesByAmenity: PlacesByAmenity
   readonly addressIndex: AddressIndex
   readonly addressCounts: Uint16Array
 }
@@ -180,16 +181,17 @@ function revealDetail(context: AppContext): void {
   ui.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 }
 
-function describeSelected(context: AppContext, selected: Selected | null, selection: Selection): Detail | null {
+function describeSelected(context: AppContext, state: AppState): Detail | null {
+  const { selected, selection, places } = state
   if (selected === null) return null
   if (selected.kind === 'hex') {
-    return describeHex(selected.cell, [context.detail, context.overview], selection, context.placesByAmenity)
+    return describeHex(selected.cell, [context.detail, context.overview], selection, places)
   }
   // The chunk of a selected dot is on the map, so it is in the cache.
   const loaded = context.addressChunks.peek(selected.chunk)
   if (loaded === undefined) return null
   const label = addressLabel(loaded.text, selected.index)
-  return describeAddress(loaded.chunk, selected.index, label, context.detail, selection, context.placesByAmenity)
+  return describeAddress(loaded.chunk, selected.index, label, context.detail, selection, places)
 }
 
 function selectedSpot(context: AppContext, detail: Detail | null): CommuteSpot | null {
@@ -227,9 +229,9 @@ function renderCommute(commute: CommuteState): void {
 }
 
 function render(context: AppContext, state: AppState, update: (next: AppState) => void): void {
-  const { selection, selected } = state
+  const { selection } = state
   setMatchColor(context.map, fillColorExpression(selection))
-  const detail = describeSelected(context, selected, selection)
+  const detail = describeSelected(context, state)
   setSelectedCell(context.map, detail?.kind === 'hex' ? detail.cell : null)
   setSelectedAddress(context.map, detail?.kind === 'address' ? detail.position : null)
   syncChips(ui.chips, ui.amenityCount, selection.amenities)
@@ -324,7 +326,7 @@ function startApp(context: AppContext, initial: AppState): void {
     onError: (message) => updateCommute({ times: null, message: `Could not find the commute times. ${message}` }),
   })
   const askForLegs = (): void => {
-    const spot = selectedSpot(context, describeSelected(context, state.selected, state.selection))
+    const spot = selectedSpot(context, describeSelected(context, state))
     if (spot !== null && state.commute.times !== null) client.findLegs(spot)
   }
   const search = (workplace: Workplace, mode: CommuteMode): void => {
@@ -365,6 +367,25 @@ function startApp(context: AppContext, initial: AppState): void {
     if (context.detailPopup.isOpen()) panPopupIntoView(context.map, context.detailPopup)
   })
   render(context, state, update)
+  loadPlaces()
+    .then((places) => update({ ...state, places }))
+    .catch((error: unknown) => showError(`Could not load the place names. ${errorText(error)}`))
+}
+
+// The 1.6 MB of names are only for the details, so they load after the map shows.
+async function loadPlaces(): Promise<PlacesByAmenity> {
+  const json = await fetchJson(`${import.meta.env.BASE_URL}data/places.json`)
+  return groupPlacesByAmenity(parsePlacesFile(json).places)
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : ''
+}
+
+function showError(message: string): void {
+  ui.status.textContent = message
+  ui.status.classList.add('error')
+  ui.status.hidden = false
 }
 
 // Returns a function that builds the features again, for new commute times.
@@ -404,11 +425,7 @@ function startAddressLoading(context: AppContext, commuteTimes: () => CommuteTim
         const chunks = loaded.map(({ chunk }) => chunk)
         setAddresses(context.map, addressFeatureCollection(chunks, area, context.detail, commuteTimes()?.detail))
       })
-      .catch((error: unknown) => {
-        ui.status.textContent = `Could not load the addresses. ${error instanceof Error ? error.message : ''}`
-        ui.status.classList.add('error')
-        ui.status.hidden = false
-      })
+      .catch((error: unknown) => showError(`Could not load the addresses. ${errorText(error)}`))
   }
   context.map.on('moveend', refresh)
   refresh()
@@ -447,21 +464,18 @@ async function loadGrid(hexFile: string, avoidFile: string): Promise<HexGrid> {
 
 async function loadData(): Promise<AppData> {
   const base = import.meta.env.BASE_URL
-  const [overview, detail, placesJson, addressJson, countBytes] = await Promise.all([
+  const [overview, detail, addressJson, countBytes] = await Promise.all([
     loadGrid('hexes-r9', 'avoid-r9'),
     loadGrid('hexes', 'avoid'),
-    fetchJson(`${base}data/places.json`),
     fetchJson(`${base}data/addresses/index.json`),
     fetchBytes(`${base}data/address-counts.bin.gz`),
   ])
   const addressCounts = decodeAddressCounts(await gunzipIfNeeded(countBytes), detail.hexes.count)
-  const placesByAmenity = groupPlacesByAmenity(parsePlacesFile(placesJson).places)
   const addressIndex = parseAddressIndex(addressJson)
   return {
     overview,
     detail,
     detailCenters: computeCenters(detail.hexes),
-    placesByAmenity,
     addressIndex,
     addressCounts,
   }
@@ -473,6 +487,7 @@ async function main(): Promise<void> {
     selection: {
       amenities: DEFAULT_AMENITIES,
       radius: Number(ui.radius.value),
+      radiusOverrides: {},
       avoid: [],
       avoidRadius: Number(ui.avoidRadius.value),
       maxCommute: null,
@@ -486,6 +501,7 @@ async function main(): Promise<void> {
     },
     selectedLegs: null,
     selected: null,
+    places: new Map(),
   }
   const overviewHexes = hexFeatureCollection(data.overview.hexes, data.overview.avoid, allIndexes(data.overview.hexes))
   addHexLayers(map, overviewHexes, fillColorExpression(initial.selection))

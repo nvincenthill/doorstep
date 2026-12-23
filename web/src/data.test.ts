@@ -9,7 +9,7 @@ describe('parsePlacesFile', () => {
   })
 
   it('rejects an unknown amenity', () => {
-    expect(() => parsePlacesFile({ release: 'r', places: [['Bar', 'bar', -122.4, 37.7]] })).toThrow(/types/)
+    expect(() => parsePlacesFile({ release: 'r', places: [['Club', 'nightclub', -122.4, 37.7]] })).toThrow(/types/)
   })
 
   it('accepts an empty list', () => {

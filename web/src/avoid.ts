@@ -24,7 +24,7 @@ export const AVOID_LABELS: Readonly<Record<AvoidType, string>> = {
 
 export type AvoidKey = `avoid_${AvoidType}`
 
-// "school" is also an amenity, so the feature property needs its own name.
+// Feature properties hold amenities and avoid types, so an avoid key needs its own prefix.
 export function avoidKey(type: AvoidType): AvoidKey {
   return `avoid_${type}`
 }

@@ -6,12 +6,12 @@ import { addressFeatureCollection } from './address-features'
 import { AMENITIES } from './amenities'
 import { makeAvoidTable } from './avoid-table-fixture'
 import { hexCenter } from './hex-features'
-import { makeHexTable } from './hex-table-fixture'
+import { everyAmenityAt, makeHexTable } from './hex-table-fixture'
 
 const cell = latLngToCell(37.0, -122.0, 10)
 const center = hexCenter(cell)
 const detailGrid = {
-  hexes: makeHexTable([cell], [AMENITIES.map(() => 0)]),
+  hexes: makeHexTable([cell], [everyAmenityAt(0)]),
   avoid: makeAvoidTable([{ freeway: 300 }]),
 }
 const codes = new Uint8Array(AMENITIES.length * 2)

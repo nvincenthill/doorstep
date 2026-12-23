@@ -16,8 +16,9 @@ import { startAddressBox, type AddressSource, type FoundAddress } from './addres
 import { addressFeatureCollection } from './address-features'
 import { chunksInBounds, createChunkCache, type ChunkCache, type LoadedChunk } from './address-loader'
 import { parseStreetIndex, type StreetEntry } from './address-search'
-import { AMENITIES, AMENITY_LABELS, DEFAULT_AMENITIES } from './amenities'
+import { AMENITY_GROUPS, AMENITY_LABELS, DEFAULT_AMENITIES, type Amenity } from './amenities'
 import { amenityIcon } from './amenity-icon'
+import { defaultWalkHint, renderAmenityList, type AmenityListHandlers, type SliderRange } from './amenity-list'
 import { AVOID_LABELS, AVOID_TYPES } from './avoid'
 import { decodeAvoidTable, parseAvoidMeta } from './avoid-binary'
 import {
@@ -36,7 +37,7 @@ import type { CommuteSpot } from './commute-engine'
 import { fetchBytes, fetchJson, parsePlacesFile } from './data'
 import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, searchOffset, showDetailPopup } from './detail-popup'
 import { element, requireElement } from './dom'
-import { formatDistance, walkMinutes } from './geo'
+import { formatDistance } from './geo'
 import { decodeAddressCounts, decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
 import { commuteSpot, describeAddress, describeHex, type Detail, type HexGrid } from './hex-detail'
 import { allIndexes, hexFeatureCollection } from './hex-features'
@@ -60,8 +61,8 @@ import {
 } from './map'
 import { groupPlacesByAmenity, type PlacesByAmenity } from './nearest'
 import { createChips, renderDetail, renderSlider, renderSummary, syncChips } from './panel'
-import { fillColorExpression, summarize, type Selection } from './scoring'
-import { selectAmenity, selectAvoidType } from './selection'
+import { fillColorExpression, hasFilter, summarize, type Selection } from './scoring'
+import { selectAmenity, selectAvoidType, setAmenityRadius } from './selection'
 
 type Selected =
   | { readonly kind: 'hex'; readonly cell: string }
@@ -88,6 +89,8 @@ interface AppState {
   readonly selected: Selected | null
   // Empty until the names load after the first paint.
   readonly places: PlacesByAmenity
+  // The amenity row that shows its own walk slider.
+  readonly openAmenity: Amenity | null
 }
 
 interface AppData {
@@ -122,8 +125,16 @@ const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 
 const ui = {
   panel: requireElement('panel', HTMLElement),
-  chips: requireElement('amenity-chips', HTMLDivElement),
-  amenityCount: requireElement('amenity-count', HTMLSpanElement),
+  amenityRows: requireElement('amenity-rows', HTMLUListElement),
+  amenityEmpty: requireElement('amenity-empty', HTMLParagraphElement),
+  addAmenity: requireElement('add-amenity', HTMLButtonElement),
+  picker: requireElement('amenity-picker', HTMLDialogElement),
+  pickerGroups: requireElement('picker-groups', HTMLDivElement),
+  pickerCount: requireElement('picker-count', HTMLSpanElement),
+  infoButton: requireElement('info-button', HTMLButtonElement),
+  infoDialog: requireElement('info-dialog', HTMLDialogElement),
+  avoidSection: requireElement('avoid-section', HTMLDetailsElement),
+  summaryTip: requireElement('summary-tip', HTMLParagraphElement),
   radiusGroup: requireElement('radius-group', HTMLDivElement),
   radius: requireElement('radius', HTMLInputElement),
   radiusValue: requireElement('radius-value', HTMLOutputElement),
@@ -220,7 +231,8 @@ function formatMinutes(minutes: number): string {
 }
 
 function renderCommute(commute: CommuteState): void {
-  ui.commuteState.textContent = commute.workplace === null ? 'Optional' : ''
+  ui.commuteState.textContent =
+    commute.workplace === null ? 'Optional' : `${COMMUTE_MODE_LABELS[commute.mode]} · ${formatMinutes(commute.maxMinutes)}`
   ui.commuteOptions.hidden = commute.workplace === null
   renderSlider(ui.commuteMax, ui.commuteMaxValue, commute.maxMinutes, formatMinutes)
   ui.commuteHint.textContent = COMMUTE_MODE_HINTS[commute.mode]
@@ -228,20 +240,33 @@ function renderCommute(commute: CommuteState): void {
   ui.commuteStatus.hidden = commute.message === ''
 }
 
-function render(context: AppContext, state: AppState, update: (next: AppState) => void): void {
+function renderFilters(state: AppState, rowHandlers: AmenityListHandlers): void {
+  const { selection } = state
+  renderAmenityList(ui.amenityRows, selection, state.openAmenity, sliderRange(ui.radius), rowHandlers)
+  ui.amenityEmpty.hidden = selection.amenities.length > 0
+  ui.radiusGroup.hidden = selection.amenities.length === 0
+  renderSlider(ui.radius, ui.radiusValue, selection.radius, formatDistance)
+  ui.walkHint.textContent = defaultWalkHint(selection)
+  ui.pickerGroups.querySelectorAll<HTMLElement>('.chips').forEach((group) => syncChips(group, ui.pickerCount, selection.amenities))
+  syncChips(ui.avoidChips, ui.avoidCount, selection.avoid)
+  if (selection.avoid.length > 0) ui.avoidCount.textContent += ` · ${formatDistance(selection.avoidRadius)}`
+  ui.avoidRadiusGroup.hidden = selection.avoid.length === 0
+  renderSlider(ui.avoidRadius, ui.avoidRadiusValue, selection.avoidRadius, formatDistance)
+  renderCommute(state.commute)
+}
+
+function sliderRange(input: HTMLInputElement): SliderRange {
+  return { min: input.min, max: input.max, step: input.step }
+}
+
+function render(context: AppContext, state: AppState, update: (next: AppState) => void, rowHandlers: AmenityListHandlers): void {
   const { selection } = state
   setMatchColor(context.map, fillColorExpression(selection))
   const detail = describeSelected(context, state)
   setSelectedCell(context.map, detail?.kind === 'hex' ? detail.cell : null)
   setSelectedAddress(context.map, detail?.kind === 'address' ? detail.position : null)
-  syncChips(ui.chips, ui.amenityCount, selection.amenities)
-  syncChips(ui.avoidChips, ui.avoidCount, selection.avoid)
-  ui.radiusGroup.hidden = selection.amenities.length === 0
-  ui.avoidRadiusGroup.hidden = selection.avoid.length === 0
-  renderSlider(ui.radius, ui.radiusValue, selection.radius, formatDistance)
-  renderSlider(ui.avoidRadius, ui.avoidRadiusValue, selection.avoidRadius, formatDistance)
-  renderCommute(state.commute)
-  ui.walkHint.textContent = `About ${walkMinutes(selection.radius)} min`
+  renderFilters(state, rowHandlers)
+  ui.summaryTip.hidden = detail !== null || !hasFilter(selection)
   const { counts, addresses } = summarize(
     context.detail.hexes,
     context.detail.avoid,
@@ -265,6 +290,25 @@ function createModeSwitch(onSelect: (mode: CommuteMode) => void): void {
   ui.commuteModes.replaceChildren(...options)
 }
 
+function createPicker(onToggle: (amenity: Amenity) => void): void {
+  const groups = AMENITY_GROUPS.map((group) => {
+    const chips = element('div', { className: 'chips picker-chips', attributes: { role: 'group', 'aria-label': group.title } })
+    createChips(chips, AMENITY_LABELS, group.amenities, onToggle, amenityIcon)
+    return element('section', { className: 'picker-group' }, [element('h3', { text: group.title }), chips])
+  })
+  ui.pickerGroups.replaceChildren(...groups)
+}
+
+// A native dialog keeps the focus inside and closes on Escape.
+function startDialog(dialog: HTMLDialogElement, opener: HTMLButtonElement): void {
+  opener.addEventListener('click', () => dialog.showModal())
+  dialog.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => dialog.close()))
+  // A click on the backdrop lands on the dialog element itself.
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close()
+  })
+}
+
 // The street index is 0.8 MB, so load it only when the person starts a search.
 function createStreetLoader(): () => Promise<ReadonlyArray<StreetEntry>> {
   const streets: { request: Promise<ReadonlyArray<StreetEntry>> | null } = { request: null }
@@ -283,17 +327,25 @@ function startApp(context: AppContext, initial: AppState): void {
     state = { ...next, selection: { ...next.selection, maxCommute } }
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => {
-      render(context, state, update)
+      render(context, state, update, rowHandlers)
       afterRender?.()
     })
   }
-  createChips(
-    ui.chips,
-    AMENITY_LABELS,
-    AMENITIES,
-    (amenity) => update({ ...state, selection: selectAmenity(state.selection, amenity) }),
-    amenityIcon,
-  )
+  const toggleAmenity = (amenity: Amenity): void => {
+    const openAmenity = state.openAmenity === amenity ? null : state.openAmenity
+    update({ ...state, openAmenity, selection: selectAmenity(state.selection, amenity) })
+  }
+  const setRadius = (amenity: Amenity, radius: number | null): void =>
+    update({ ...state, selection: setAmenityRadius(state.selection, amenity, radius) })
+  const rowHandlers: AmenityListHandlers = {
+    onToggleOpen: (amenity) => update({ ...state, openAmenity: state.openAmenity === amenity ? null : amenity }),
+    onRadius: setRadius,
+    onReset: (amenity) => setRadius(amenity, null),
+    onRemove: toggleAmenity,
+  }
+  createPicker(toggleAmenity)
+  startDialog(ui.picker, ui.addAmenity)
+  startDialog(ui.infoDialog, ui.infoButton)
   createChips(ui.avoidChips, AVOID_LABELS, AVOID_TYPES, (type) =>
     update({ ...state, selection: selectAvoidType(state.selection, type) }),
   )
@@ -366,7 +418,7 @@ function startApp(context: AppContext, initial: AppState): void {
   context.map.on('resize', () => {
     if (context.detailPopup.isOpen()) panPopupIntoView(context.map, context.detailPopup)
   })
-  render(context, state, update)
+  render(context, state, update, rowHandlers)
   loadPlaces()
     .then((places) => update({ ...state, places }))
     .catch((error: unknown) => showError(`Could not load the place names. ${errorText(error)}`))
@@ -502,6 +554,7 @@ async function main(): Promise<void> {
     selectedLegs: null,
     selected: null,
     places: new Map(),
+    openAmenity: null,
   }
   const overviewHexes = hexFeatureCollection(data.overview.hexes, data.overview.avoid, allIndexes(data.overview.hexes))
   addHexLayers(map, overviewHexes, fillColorExpression(initial.selection))

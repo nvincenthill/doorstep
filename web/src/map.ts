@@ -42,7 +42,10 @@ export function createMap(container: HTMLElement): Promise<MapLibreMap> {
       [-123.8, 36.5],
       [-120.5, 39.3],
     ],
-    attributionControl: { compact: true },
+    attributionControl: {
+      compact: true,
+      customAttribution: '<a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a>',
+    },
   })
   const styleReady = map.once('style.load')
   setupTheme(theme, (next) => {

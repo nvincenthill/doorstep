@@ -47,10 +47,15 @@
 - [x] 3. A distance for each amenity in `Selection`, the scoring and the detail panel, with tests.
   - `radiusOverrides` and `radiusFor` in `scoring.ts`, and `setAmenityRadius` in `selection.ts`. A removed amenity forgets its limit. The detail row shows "Coffee · up to 300 m" for an own limit.
   - The test fixture now takes named distances, so the tests do not depend on the amenity order.
-- [ ] 4. Sidebar: amenity rows, the "Add" sheet, the collapsed avoid row, the sticky summary and the info button.
+- [x] 4. Sidebar: amenity rows, the "Add" sheet, the collapsed avoid row, the sticky summary and the info button.
+  - `amenity-list.ts` builds the rows again only when the list or the open row changes, so a slider keeps its drag. An own limit shows as an accent pill, and the default slider hint says "The others".
+  - "Places to avoid" and "Commute" are `<details>` sections with a short state in the title ("1 selected · 1.0 km", "Transit · 30 min").
+  - The "Add" sheet and the info sheet are native `<dialog>` elements (focus stays inside, Escape closes). On a phone they fill the screen.
+  - Change from the plan: on a phone the summary is not sticky. It goes first, under the header, because a sticky summary covered most of the short bottom sheet.
+  - The Overture credit is now also in the map credit line, because the footer moved into the info sheet.
 - [ ] 5. The selection in the URL, with tests for the parse and the write.
 - [ ] 6. A check at desktop and phone width in both themes, then the README and the docs.
 
 
 ## Status
-In progress: steps 1 to 3 are committed. Next is the sidebar (step 4).
+In progress: steps 1 to 4 are committed. Next is the selection in the URL (step 5).

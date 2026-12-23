@@ -20,6 +20,7 @@
             <span class="muted">SF Bay Area</span>
           </div>
         </div>
+        <div class="header-actions">
         <div class="segmented" role="radiogroup" aria-label="Appearance">
           <label>
             <input type="radio" name="theme" value="dark" aria-label="Dark mode" checked />
@@ -34,6 +35,10 @@
             </svg>
             Light
           </label>
+        </div>
+        <button id="info-button" class="icon-button" type="button" aria-haspopup="dialog" aria-label="How the map works">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6m0-9.5v.5" /></svg>
+        </button>
         </div>
       </header>
 
@@ -56,9 +61,13 @@
         <p id="search-status" class="muted search-status" role="status" hidden></p>
       </form>
 
-      <section class="group filters">
-        <h2 class="label">Amenities <span id="amenity-count"></span></h2>
-        <div id="amenity-chips" class="chips" role="group" aria-label="Amenities"></div>
+      <section class="group filters" aria-labelledby="amenity-title">
+        <div class="section-head">
+          <h2 id="amenity-title" class="label">Near home</h2>
+          <button id="add-amenity" class="text-button add-button" type="button" aria-haspopup="dialog">Add</button>
+        </div>
+        <ul id="amenity-rows" class="amenity-rows" aria-label="Places near home"></ul>
+        <p id="amenity-empty" class="muted empty-note" hidden>Add the places that you want within a walk.</p>
         <div id="radius-group" class="distance-control">
           <label class="radius-label" for="radius">
             <span>Walk up to <output id="radius-value" for="radius">500 m</output></span>
@@ -68,20 +77,23 @@
         </div>
       </section>
 
-      <section class="group filters avoid">
-        <h2 class="label">Places to avoid <span id="avoid-count"></span></h2>
-        <div id="avoid-chips" class="chips avoid-chips" role="group" aria-label="Places to avoid"></div>
-        <div id="avoid-radius-group" class="distance-control" hidden>
-          <label class="radius-label" for="avoid-radius">
-            <span>At least <output id="avoid-radius-value" for="avoid-radius">1.0 km</output> away</span>
-            <span class="muted">Straight line</span>
-          </label>
-          <input id="avoid-radius" type="range" min="200" max="5000" step="100" value="1000" />
+      <details id="avoid-section" class="filters avoid disclosure">
+        <summary class="label"><span>Places to avoid</span><span id="avoid-count"></span></summary>
+        <div class="group disclosure-body">
+          <div id="avoid-chips" class="chips avoid-chips" role="group" aria-label="Places to avoid"></div>
+          <div id="avoid-radius-group" class="distance-control" hidden>
+            <label class="radius-label" for="avoid-radius">
+              <span>At least <output id="avoid-radius-value" for="avoid-radius">1.0 km</output> away</span>
+              <span class="muted">Straight line</span>
+            </label>
+            <input id="avoid-radius" type="range" min="200" max="5000" step="100" value="1000" />
+          </div>
         </div>
-      </section>
+      </details>
 
-      <section class="group filters" aria-labelledby="commute-title">
-        <h2 id="commute-title" class="label">Commute <span id="commute-state">Optional</span></h2>
+      <details id="commute-section" class="filters disclosure">
+        <summary class="label"><span id="commute-title">Commute</span><span id="commute-state">Optional</span></summary>
+        <div class="group disclosure-body">
         <form id="work-form" class="group search">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="7" width="18" height="13" rx="2" />
@@ -110,30 +122,41 @@
           </div>
         </div>
         <p id="commute-status" class="muted search-status" role="status" hidden></p>
-      </section>
+        </div>
+      </details>
 
       <section class="group summary" aria-live="polite" aria-label="Map results">
         <p id="summary-headline" class="summary-headline">Loading…</p>
         <p id="summary-detail" class="summary-hint" hidden></p>
         <div id="legend" class="legend"></div>
+        <p id="summary-tip" class="summary-tip">Click the map for the nearby places and homes.</p>
       </section>
 
       <div id="detail-slot" class="detail-slot">
         <section id="detail" class="group detail" hidden aria-live="polite"></section>
       </div>
 
-      <footer class="footnote muted">
-        <p>Select a hexagon for nearby places and homes.</p>
-        <details>
-          <summary>How distances work</summary>
-          <p>Each hexagon shows the median walk from its addresses along the Overture street network. For places to avoid, the map uses the straight-line distance from the center.</p>
-          <p>Each hexagon has sides of about 175 m. Zoom in for 66 m sides.</p>
-          <p>Commute times go from home to work. Transit uses the average schedule from 7:00 to 9:00 on a weekday. Drive uses average speeds without heavy traffic.</p>
-          <p>Transit schedules: BART, Muni, AC Transit, VTA, Caltrain, SamTrans, Golden Gate Transit and SF Bay Ferry. The agencies do not endorse this app, and the times can be wrong.</p>
-        </details>
-        <p>Data from <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> <span id="release"></span></p>
-      </footer>
     </aside>
+    <dialog id="amenity-picker" class="sheet" aria-labelledby="picker-title">
+      <div class="sheet-head">
+        <h2 id="picker-title">Places near home <span id="picker-count" class="muted"></span></h2>
+        <button class="close" type="button" aria-label="Close" data-close></button>
+      </div>
+      <div id="picker-groups" class="picker-groups"></div>
+      <div class="sheet-foot"><button class="primary-button" type="button" data-close>Done</button></div>
+    </dialog>
+    <dialog id="info-dialog" class="sheet" aria-labelledby="info-title">
+      <div class="sheet-head">
+        <h2 id="info-title">How the map works</h2>
+        <button class="close" type="button" aria-label="Close" data-close></button>
+      </div>
+      <p>Click a hexagon or an address for the nearby places and homes.</p>
+      <p>Each hexagon shows the median walk from its addresses along the Overture street network. For places to avoid, the map uses the straight-line distance from the center.</p>
+      <p>Each hexagon has sides of about 175 m. Zoom in for 66 m sides, and further for each address.</p>
+      <p>Commute times go from home to work. Transit uses the average schedule from 7:00 to 9:00 on a weekday. Drive uses average speeds without heavy traffic.</p>
+      <p>Transit schedules: BART, Muni, AC Transit, VTA, Caltrain, SamTrans, Golden Gate Transit and SF Bay Ferry. The agencies do not endorse this app, and the times can be wrong.</p>
+      <p>Data from <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> <span id="release"></span></p>
+    </dialog>
     <div id="status" class="status" role="status">Loading the Bay Area…</div>
     <script type="module" src="/src/main.ts"></script>
   </body>

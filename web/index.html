@@ -140,6 +140,7 @@
       </div>
 
       <footer class="tip">
+        <button id="share-button" class="text-button tip-link" type="button" aria-haspopup="dialog">Share</button>
         <button id="tip-button" class="text-button tip-link" type="button" aria-haspopup="dialog">Leave a tip on X</button>
       </footer>
 
@@ -151,6 +152,22 @@
       </div>
       <div id="picker-groups" class="picker-groups"></div>
       <div class="sheet-foot"><button class="primary-button" type="button" data-close>Done</button></div>
+    </dialog>
+    <dialog id="share-dialog" class="sheet tip-sheet" aria-labelledby="share-title">
+      <div class="sheet-head">
+        <h2 id="share-title">Share Doorstep</h2>
+        <button class="close" type="button" aria-label="Close" data-close></button>
+      </div>
+      <div class="share-body">
+        <p>The link keeps your filters, but not your work address.</p>
+        <div class="share-copy">
+          <input id="share-address" type="text" readonly aria-label="Link to share" />
+          <button id="share-copy" class="primary-button" type="button">Copy</button>
+        </div>
+        <p id="share-status" class="muted share-status" role="status"></p>
+        <div id="share-links" class="share-links"></div>
+        <button id="share-device" class="share-link" type="button" hidden>More options…</button>
+      </div>
     </dialog>
     <dialog id="tip-dialog" class="sheet tip-sheet" aria-labelledby="tip-title">
       <div class="sheet-head">

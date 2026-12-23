@@ -63,6 +63,7 @@ import { groupPlacesByAmenity, type PlacesByAmenity } from './nearest'
 import { createChips, renderDetail, renderSlider, renderSummary, syncChips } from './panel'
 import { fillColorExpression, hasFilter, summarize, type Selection } from './scoring'
 import { selectAmenity, selectAvoidType, setAmenityRadius } from './selection'
+import { startShare } from './share'
 import { selectionFromHash, selectionToHash, type UrlLimits } from './url-state'
 
 type Selected =
@@ -135,6 +136,15 @@ const ui = {
   pickerCount: requireElement('picker-count', HTMLSpanElement),
   infoButton: requireElement('info-button', HTMLButtonElement),
   infoDialog: requireElement('info-dialog', HTMLDialogElement),
+  share: {
+    button: requireElement('share-button', HTMLButtonElement),
+    address: requireElement('share-address', HTMLInputElement),
+    copy: requireElement('share-copy', HTMLButtonElement),
+    device: requireElement('share-device', HTMLButtonElement),
+    links: requireElement('share-links', HTMLDivElement),
+    status: requireElement('share-status', HTMLParagraphElement),
+  },
+  shareDialog: requireElement('share-dialog', HTMLDialogElement),
   tipButton: requireElement('tip-button', HTMLButtonElement),
   tipDialog: requireElement('tip-dialog', HTMLDialogElement),
   avoidSection: requireElement('avoid-section', HTMLDetailsElement),
@@ -395,6 +405,8 @@ function startApp(context: AppContext, initial: AppState): void {
   startDialog(ui.picker, ui.addAmenity)
   startDialog(ui.infoDialog, ui.infoButton)
   startDialog(ui.tipDialog, ui.tipButton)
+  startShare(ui.share, () => window.location.href)
+  startDialog(ui.shareDialog, ui.share.button)
   ui.resultsToggle.addEventListener('click', () => {
     const show = ui.results.hidden
     ui.results.hidden = !show

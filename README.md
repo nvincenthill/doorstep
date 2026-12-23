@@ -14,7 +14,7 @@ Overture Maps is a good fit for this. Its `places` theme has consistent categori
 2. Move the "Walk up to" slider (200–1500 m). The panel shows the walk time.
 3. To give one place its own distance, click its row and move the slider in the row, for example coffee within 250 m and the rest within 800 m. "Use default" removes it.
 4. Open "Places to avoid" and select the places you want to avoid. Set the minimum distance (200 m to 5 km). The map removes the hexagons that are too close. If you avoid schools, the app removes both school types from "Amenities".
-5. Copy the page URL to share the search. It holds the places, their distances and the places to avoid, but not the work address.
+5. Click "Share" at the bottom of the panel, or copy the page URL, to share the search. It holds the places, their distances and the places to avoid, but not the work address.
 6. Open "Commute" and type a work address. Choose walk, drive or transit, and set the longest commute (10 to 90 min). The map removes the hexagons with a longer commute.
 7. Green hexagons match all your filters. Blue hexagons match some of them. Click "Show results" for the area, address estimate and map key. Click "Hide results" to close the summary.
 8. Click a hexagon to see the walk distance to each type, with the name of the nearest place. With a work address, the details also show the commute and its parts, for example a walk, a wait, a BART ride and a walk.

@@ -58,3 +58,4 @@
 - 2026-12-23 — Amenities: 19 types, and each can have its own walk limit. The data grew 75 % for the hexes, so the place names load after the map. On a phone the summary goes first, because a sticky summary hid the short sheet.
 - 2026-12-23 13:51 — Keep the summary closed until the user selects "Show results". This leaves more space for the filters. Count the matches only when the summary is open.
 - 2026-12-23 13:55 — A walk to BART ends at an entrance, not at the platform. The platforms at Antioch and Dublin / Pleasanton are in the middle of a freeway, so the first version gave a walk of more than 500 m there. Checked the walk near all 50 stations.
+- 2026-12-23 13:56 — The Share dialog uses plain links to each service, with no scripts from them, so no service can track a visitor before a click. The link has the filters but not the work address.

@@ -8,3 +8,5 @@
 - 2026-12-23 12:20 — Transit means rail stations only, because Overture places has no bus stops.
 - 2026-12-23 12:20 — Host is GitHub Pages with an Actions workflow: free, no extra account, and the repo is a deliverable anyway.
 - 2026-12-23 12:02 — Slice 1 done: 30,540 amenity places (grocery 4,304; transit 574 is the smallest set). The classification runs in Python, not SQL, so that tests can cover it.
+- 2026-12-23 12:10 — Slice 2 done: 91,991 hexes, hexes.json is 5.3 MB raw and 1.0 MB gzip. Spot checks match: Palo Alto University Ave is 514 m from Caltrain, Point Reyes has no rail, and Mt Diablo summit has only a park.
+- 2026-12-23 12:10 — Commit the generated data files, because the static site serves them directly and they are small.

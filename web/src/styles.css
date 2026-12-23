@@ -133,7 +133,8 @@ h1 {
 
 .chip:focus-visible,
 input[type='range']:focus-visible,
-.close:focus-visible {
+.close:focus-visible,
+.listing-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -250,6 +251,27 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.listing-links {
+  display: flex;
+  gap: 8px;
+}
+
+.listing-link {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.listing-link:hover {
+  background: var(--accent-soft);
 }
 
 .detail-row {

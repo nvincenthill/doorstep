@@ -1,4 +1,4 @@
-import { cellToLatLng } from 'h3-js'
+import { cellToBoundary, cellToLatLng } from 'h3-js'
 
 import { allIndexes } from './hex-features'
 import type { HexTable } from './hex-binary'
@@ -22,6 +22,18 @@ export function computeCenters(table: HexTable): HexCenters {
     indexes: allIndexes(table),
     lat: Float64Array.from(centers, ([lat]) => lat),
     lon: Float64Array.from(centers, ([, lon]) => lon),
+  }
+}
+
+export function cellBounds(cell: string): Bounds {
+  const corners = cellToBoundary(cell)
+  const latitudes = corners.map(([lat]) => lat)
+  const longitudes = corners.map(([, lon]) => lon)
+  return {
+    west: Math.min(...longitudes),
+    south: Math.min(...latitudes),
+    east: Math.max(...longitudes),
+    north: Math.max(...latitudes),
   }
 }
 

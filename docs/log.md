@@ -31,3 +31,5 @@
 - 2026-12-23 12:33 — The avoid data is in separate files with the same cell order as the hexagon files. This keeps the hexagon format stable. It uses 50 m steps, because 20 m steps made the file about 0.5 MB larger.
 - 2026-12-23 12:33 — Solar, battery, wind and hydro plants do not count as power plants. 312 of the 381 mapped plants are only solar.
 - 2026-12-23 12:33 — Measured with the avoid data: ready in 1.8 s in headless Chromium from a local server, 36–44 ms for a slider frame, and about 165 MB for the heap and buffers when zoomed in.
+- 2026-12-23 12:38 — Slice 10 done: links to Zillow, not listings in the app. Zillow has no open listings API, and the app has no backend. The links use the rectangle around the hexagon with no margin.
+- 2026-12-23 12:38 — The Zillow URL format is not official, and nobody has confirmed it in a real browser yet. Only `web/src/zillow.ts` contains the format, so a change is small.

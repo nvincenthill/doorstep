@@ -67,6 +67,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Slice 8: Smaller hexagons — 66 m hexagons when zoomed in, 175 m when zoomed out, compact binary data — done when: tests pass, the zoomed-in map shows 66 m hexagons, and the heap stays near 250 MB or less.
 - [x] Slice 7: Design polish and performance — layout at phone width, empty and loading states, a check of the data size and load time — done when: the first load is less than 3 s on a fast connection and the layout works at 375 px width.
 - [x] Slice 9: Places to avoid — a second row of chips and a distance slider remove the hexagons that are too close — done when: tests pass, and the map, the summary and the detail panel use the avoid rule in a browser at desktop and phone width.
+- [x] Slice 10: Zillow links — a selected hexagon shows links to homes for rent and for sale on Zillow — done when: tests pass, and both links open the Zillow URL for the hexagon at desktop and phone width.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

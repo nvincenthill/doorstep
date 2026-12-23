@@ -4,7 +4,9 @@ import type { AvoidSite } from './avoid-binary'
 import { element } from './dom'
 import { formatDistance, walkMinutes } from './geo'
 import type { AmenityDetail, AvoidDetail, HexDetail } from './hex-detail'
+import { cellBounds } from './hex-viewport'
 import { ALL_MATCH_COLOR, partialColors, type MatchCounts, type Selection } from './scoring'
+import { zillowUrl } from './zillow'
 
 const numberFormat = new Intl.NumberFormat('en-US')
 
@@ -149,13 +151,37 @@ function avoidRow(detail: AvoidDetail): HTMLElement {
   return detailRow(status, label, detail.site.name ?? 'No name in the data', avoidDistanceText(detail.site))
 }
 
+function nearestSection(detail: HexDetail, avoidRadius: number): ReadonlyArray<HTMLElement> {
+  if (detail.amenities.length + detail.avoid.length === 0) return []
+  return [
+    element('p', { className: 'muted', text: 'Nearest of each, from the center of this hexagon.' }),
+    element('ul', { className: 'detail-list' }, detail.amenities.map(amenityRow)),
+    ...avoidSection(detail, avoidRadius),
+  ]
+}
+
+function listingLink(text: string, href: string): HTMLElement {
+  return element('a', { className: 'listing-link', text, attributes: { href, target: '_blank', rel: 'noreferrer' } })
+}
+
+function listingSection(cell: string): ReadonlyArray<HTMLElement> {
+  const bounds = cellBounds(cell)
+  return [
+    element('h3', { className: 'detail-subheading', text: 'Homes near this hexagon on Zillow' }),
+    element('div', { className: 'listing-links' }, [
+      listingLink('For rent', zillowUrl(bounds, 'rent')),
+      listingLink('For sale', zillowUrl(bounds, 'sale')),
+    ]),
+  ]
+}
+
 export function renderDetail(
   container: HTMLElement,
   detail: HexDetail | null,
   selection: Selection,
   onClose: () => void,
 ): void {
-  if (detail === null || detail.amenities.length + detail.avoid.length === 0) {
+  if (detail === null) {
     container.hidden = true
     container.replaceChildren()
     return
@@ -175,9 +201,8 @@ export function renderDetail(
       element('h2', { text: heading }),
       closeButton,
     ]),
-    element('p', { className: 'muted', text: 'Nearest of each, from the center of this hexagon.' }),
-    element('ul', { className: 'detail-list' }, detail.amenities.map(amenityRow)),
-    ...avoidSection(detail, selection.avoidRadius),
+    ...nearestSection(detail, selection.avoidRadius),
+    ...listingSection(detail.cell),
   )
   container.hidden = false
 }

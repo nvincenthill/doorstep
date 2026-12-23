@@ -1,8 +1,8 @@
-import { latLngToCell } from 'h3-js'
+import { cellToBoundary, latLngToCell } from 'h3-js'
 import { describe, expect, it } from 'vitest'
 
 import { makeHexTable } from './hex-table-fixture'
-import { computeCenters, containsBounds, indexesInBounds, padBounds, shouldReloadDetail } from './hex-viewport'
+import { cellBounds, computeCenters, containsBounds, indexesInBounds, padBounds, shouldReloadDetail } from './hex-viewport'
 
 const sf = latLngToCell(37.7615, -122.4216, 10)
 const oakland = latLngToCell(37.8044, -122.2712, 10)
@@ -16,6 +16,19 @@ describe('indexesInBounds', () => {
 
   it('is empty for an area with no hexes', () => {
     expect(indexesInBounds(centers, { west: 0, south: 0, east: 1, north: 1 })).toHaveLength(0)
+  })
+})
+
+describe('cellBounds', () => {
+  it.each([9, 10])('is the smallest rectangle around a resolution %i hexagon', (resolution) => {
+    const cell = latLngToCell(37.7615, -122.4216, resolution)
+    const { west, south, east, north } = cellBounds(cell)
+    const corners = cellToBoundary(cell)
+    expect(corners.every(([lat, lon]) => lat >= south && lat <= north && lon >= west && lon <= east)).toBe(true)
+    expect(corners.some(([, lon]) => lon === west)).toBe(true)
+    expect(corners.some(([, lon]) => lon === east)).toBe(true)
+    expect(corners.some(([lat]) => lat === south)).toBe(true)
+    expect(corners.some(([lat]) => lat === north)).toBe(true)
   })
 })
 

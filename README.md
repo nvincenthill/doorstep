@@ -15,6 +15,7 @@ Overture Maps is a good fit for this. Its `places` theme has consistent categori
 3. Select places in "I do not want to live near" (airport, power plant, freeway, rail track, industrial area, landfill or quarry, school, bar or nightclub). Then set the minimum distance (200 m to 5 km). The map removes the hexagons that are too close.
 4. Dark blue hexagons have everything. Light blue hexagons have some of it. The summary gives the total area that matches.
 5. Click a hexagon to see the nearest place of each type, with its name and distance.
+6. Click "For rent" or "For sale" to open Zillow in a new tab at the area of that hexagon. The Zillow area is a rectangle, so it is a little larger than the hexagon.
 
 ## How it works
 ```

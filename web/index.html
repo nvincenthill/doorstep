@@ -140,8 +140,7 @@
       </div>
 
       <footer class="tip">
-        <a class="tip-link" href="https://x.com/i/money/transfer/nvincenthill" target="_blank" rel="noreferrer">Leave a tip on X</a>
-        <img class="tip-qr" src="/tip-qr.png" width="120" height="120" alt="QR code for the tip page on X" loading="lazy" />
+        <button id="tip-button" class="text-button tip-link" type="button" aria-haspopup="dialog">Leave a tip on X</button>
       </footer>
 
     </aside>
@@ -152,6 +151,17 @@
       </div>
       <div id="picker-groups" class="picker-groups"></div>
       <div class="sheet-foot"><button class="primary-button" type="button" data-close>Done</button></div>
+    </dialog>
+    <dialog id="tip-dialog" class="sheet tip-sheet" aria-labelledby="tip-title">
+      <div class="sheet-head">
+        <h2 id="tip-title">Leave a tip</h2>
+        <button class="close" type="button" aria-label="Close" data-close></button>
+      </div>
+      <div class="tip-body">
+        <p>Scan the code with your phone camera to send a tip on X.</p>
+        <img class="tip-qr" src="/tip-qr.png" width="200" height="200" alt="QR code for the tip page on X" loading="lazy" />
+        <a class="primary-button tip-open" href="https://x.com/i/money/transfer/nvincenthill" target="_blank" rel="noreferrer">Open on X</a>
+      </div>
     </dialog>
     <dialog id="info-dialog" class="sheet" aria-labelledby="info-title">
       <div class="sheet-head">

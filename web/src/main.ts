@@ -135,6 +135,8 @@ const ui = {
   pickerCount: requireElement('picker-count', HTMLSpanElement),
   infoButton: requireElement('info-button', HTMLButtonElement),
   infoDialog: requireElement('info-dialog', HTMLDialogElement),
+  tipButton: requireElement('tip-button', HTMLButtonElement),
+  tipDialog: requireElement('tip-dialog', HTMLDialogElement),
   avoidSection: requireElement('avoid-section', HTMLDetailsElement),
   resultsToggle: requireElement('results-toggle', HTMLButtonElement),
   results: requireElement('map-results', HTMLElement),
@@ -392,6 +394,7 @@ function startApp(context: AppContext, initial: AppState): void {
   createPicker(toggleAmenity)
   startDialog(ui.picker, ui.addAmenity)
   startDialog(ui.infoDialog, ui.infoButton)
+  startDialog(ui.tipDialog, ui.tipButton)
   ui.resultsToggle.addEventListener('click', () => {
     const show = ui.results.hidden
     ui.results.hidden = !show

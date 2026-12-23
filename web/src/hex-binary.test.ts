@@ -4,7 +4,7 @@ import { h3IndexToSplitLong, latLngToCell } from 'h3-js'
 import { describe, expect, it } from 'vitest'
 
 import { AMENITIES } from './amenities'
-import { decodeHexes, distanceAt, gunzipIfNeeded, isGzip, parseHexMeta, type HexMeta } from './hex-binary'
+import { decodeHexes, distanceAt, findCellIndex, gunzipIfNeeded, isGzip, parseHexMeta, type HexMeta } from './hex-binary'
 
 const cells = [latLngToCell(37.7615, -122.4216, 10), latLngToCell(37.4457, -122.1617, 10)]
 
@@ -84,5 +84,22 @@ describe.each([
     // About 510 m in a straight line, and longer on the streets.
     expect(transit).toBeGreaterThan(500)
     expect(transit).toBeLessThan(900)
+  })
+})
+
+describe('findCellIndex', () => {
+  const cells = ['8a2830828007fff', '8a283082800ffff', '8a2830828017fff', '8a283082801ffff']
+
+  it('finds each cell of a sorted list', () => {
+    expect(cells.map((cell) => findCellIndex(cells, cell))).toEqual([0, 1, 2, 3])
+  })
+
+  it('returns -1 for a cell that is not there', () => {
+    expect(findCellIndex(cells, '8a2830828027fff')).toBe(-1)
+    expect(findCellIndex(cells, '0')).toBe(-1)
+  })
+
+  it('returns -1 for an empty list', () => {
+    expect(findCellIndex([], '8a2830828007fff')).toBe(-1)
   })
 })

@@ -4,15 +4,30 @@ import { cellToBoundary, cellToLatLng } from 'h3-js'
 import { AMENITIES, type Amenity } from './amenities'
 import type { AvoidKey, AvoidType } from './avoid'
 import { avoidDistanceAt, type AvoidTable } from './avoid-binary'
-import { distanceAt, type HexTable } from './hex-binary'
+import { distanceAt, type DistanceColumns, type HexTable } from './hex-binary'
 
-export type HexProperties = { readonly cell: string } & Readonly<Record<Amenity | AvoidKey, number>>
+export type DistanceProperties = Readonly<Record<Amenity | AvoidKey, number>>
+export type HexProperties = { readonly cell: string } & DistanceProperties
 
-function hexProperties(table: HexTable, avoidTable: AvoidTable, index: number): HexProperties {
-  const distanceTo = (amenity: Amenity): number => distanceAt(table, AMENITIES.indexOf(amenity), index)
-  const avoidDistanceTo = (type: AvoidType): number => avoidDistanceAt(avoidTable, type, index)
+// A spot with no avoid row (outside the hex grid) counts as far from all sites.
+const FAR_AWAY_METERS = 1_000_000
+
+export interface AvoidRow {
+  readonly table: AvoidTable
+  readonly index: number
+}
+
+// Hexes and address dots carry the same properties, so one color expression
+// paints both.
+export function distanceProperties(
+  distances: DistanceColumns,
+  index: number,
+  avoidRow: AvoidRow | undefined,
+): DistanceProperties {
+  const distanceTo = (amenity: Amenity): number => distanceAt(distances, AMENITIES.indexOf(amenity), index)
+  const avoidDistanceTo = (type: AvoidType): number =>
+    avoidRow === undefined ? FAR_AWAY_METERS : avoidDistanceAt(avoidRow.table, type, avoidRow.index)
   return {
-    cell: table.cells[index] ?? '',
     grocery: distanceTo('grocery'),
     gym: distanceTo('gym'),
     coffee: distanceTo('coffee'),
@@ -30,6 +45,10 @@ function hexProperties(table: HexTable, avoidTable: AvoidTable, index: number): 
     avoid_school: avoidDistanceTo('school'),
     avoid_nightlife: avoidDistanceTo('nightlife'),
   }
+}
+
+function hexProperties(table: HexTable, avoidTable: AvoidTable, index: number): HexProperties {
+  return { cell: table.cells[index] ?? '', ...distanceProperties(table, index, { table: avoidTable, index }) }
 }
 
 export function cellPolygon(cell: string): Polygon {

@@ -553,6 +553,14 @@ input[type='range']::-moz-range-thumb {
   gap: 10px;
 }
 
+/* Leave room on the right for the close button. */
+.detail-address {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding-right: 32px;
+}
+
 .detail-listings h2 {
   font-size: 14px;
   font-weight: 600;

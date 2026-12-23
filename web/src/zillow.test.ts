@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { zillowUrl } from './zillow'
+import { zillowAddressUrl, zillowUrl } from './zillow'
 
 const bounds = { west: -122.422386, south: 37.760245, east: -122.420694, north: 37.761586 }
 
@@ -21,5 +21,17 @@ describe('zillowUrl', () => {
 
   it('escapes the JSON, so the link has no raw quotes or braces', () => {
     expect(zillowUrl(bounds, 'sale')).not.toMatch(/["{}]/)
+  })
+})
+
+describe('zillowAddressUrl', () => {
+  it('puts the address in the path with dashes', () => {
+    expect(zillowAddressUrl('3246 21st St, San Francisco')).toBe(
+      'https://www.zillow.com/homes/3246-21st-St,-San-Francisco,-CA_rb/',
+    )
+  })
+
+  it('encodes characters that are not safe in a path', () => {
+    expect(zillowAddressUrl('12 A/B St #3')).toBe('https://www.zillow.com/homes/12-A%2FB-St-%233,-CA_rb/')
   })
 })

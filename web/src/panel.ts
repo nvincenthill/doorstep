@@ -4,11 +4,11 @@ import { AVOID_LABELS } from './avoid'
 import type { AvoidSite } from './avoid-binary'
 import { element } from './dom'
 import { formatDistance, walkMinutes } from './geo'
-import type { AmenityDetail, AvoidDetail, HexDetail } from './hex-detail'
+import type { AmenityDetail, AvoidDetail, Detail } from './hex-detail'
 import { MAX_WALK_METERS } from './hex-binary'
 import { cellBounds } from './hex-viewport'
 import { ALL_MATCH_COLOR, partialColors, type MatchCounts, type Selection } from './scoring'
-import { zillowUrl } from './zillow'
+import { zillowAddressUrl, zillowUrl } from './zillow'
 
 const numberFormat = new Intl.NumberFormat('en-US')
 
@@ -171,18 +171,21 @@ function detailGroup(title: string, rule: string, matched: number, rows: Readonl
   return element('section', { className: 'detail-group' }, [header, element('ul', { className: 'detail-list' }, rows)])
 }
 
-function amenitySection(detail: HexDetail, radius: number): ReadonlyArray<HTMLElement> {
+const AMENITY_NOTES: Readonly<Record<Detail['kind'], string>> = {
+  hex: 'Distances are the median walk of the addresses in this hexagon. Names show the nearest place in a straight line.',
+  address: 'Names show the nearest place in a straight line.',
+}
+
+function amenitySection(detail: Detail, radius: number): ReadonlyArray<HTMLElement> {
   if (detail.amenities.length === 0) return []
-  const rule = `Median walk up to ${formatDistance(radius)}`
+  const walk = detail.kind === 'hex' ? 'Median walk' : 'Walk'
+  const rule = `${walk} up to ${formatDistance(radius)}`
   const group = detailGroup('Amenities', rule, detail.metCount, detail.amenities.map(amenityRow))
-  group.append(element('p', {
-    className: 'detail-note',
-    text: 'Names show the nearest place in a straight line from the hexagon center.',
-  }))
+  group.append(element('p', { className: 'detail-note', text: AMENITY_NOTES[detail.kind] }))
   return [group]
 }
 
-function avoidSection(detail: HexDetail, radius: number): ReadonlyArray<HTMLElement> {
+function avoidSection(detail: Detail, radius: number): ReadonlyArray<HTMLElement> {
   if (detail.avoid.length === 0) return []
   const rule = `At least ${formatDistance(radius)} away`
   const farEnough = detail.avoid.length - detail.tooCloseCount
@@ -193,20 +196,27 @@ function listingLink(text: string, href: string): HTMLElement {
   return element('a', { className: 'listing-link', text, attributes: { href, target: '_blank', rel: 'noreferrer' } })
 }
 
-function listingSection(cell: string): HTMLElement {
-  const bounds = cellBounds(cell)
+function listingSection(detail: Detail): HTMLElement {
+  const bounds = cellBounds(detail.cell)
+  const addressLink = detail.kind === 'address' ? [listingLink('This address', zillowAddressUrl(detail.label))] : []
   return element('section', { className: 'detail-listings' }, [
     element('h2', { text: 'Nearby homes on Zillow' }),
     element('div', { className: 'listing-links' }, [
+      ...addressLink,
       listingLink('For rent', zillowUrl(bounds, 'rent')),
       listingLink('For sale', zillowUrl(bounds, 'sale')),
     ]),
   ])
 }
 
+function addressHeading(detail: Detail): ReadonlyArray<HTMLElement> {
+  if (detail.kind !== 'address') return []
+  return [element('h2', { className: 'detail-address', text: detail.label })]
+}
+
 export function renderDetail(
   container: HTMLElement,
-  detail: HexDetail | null,
+  detail: Detail | null,
   selection: Selection,
   onClose: () => void,
 ): void {
@@ -222,9 +232,10 @@ export function renderDetail(
   closeButton.addEventListener('click', onClose)
   container.replaceChildren(
     closeButton,
+    ...addressHeading(detail),
     ...amenitySection(detail, selection.radius),
     ...avoidSection(detail, selection.avoidRadius),
-    listingSection(detail.cell),
+    listingSection(detail),
   )
   container.hidden = false
 }

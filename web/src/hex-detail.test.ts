@@ -1,10 +1,11 @@
 import { latLngToCell } from 'h3-js'
 import { describe, expect, it } from 'vitest'
 
+import type { AddressChunk } from './address-binary'
 import { AMENITIES } from './amenities'
 import { makeAvoidTable } from './avoid-table-fixture'
 import type { Place } from './data'
-import { describeHex, type HexGrid } from './hex-detail'
+import { describeAddress, describeHex, type HexGrid } from './hex-detail'
 import { hexCenter } from './hex-features'
 import { makeHexTable } from './hex-table-fixture'
 import { groupPlacesByAmenity } from './nearest'
@@ -77,5 +78,41 @@ describe('describeHex', () => {
   it('uses the grid that contains the hexagon', () => {
     const detail = describeHex(overviewCell, grids, { ...empty, avoid: ['airport'] }, placesByAmenity)
     expect(detail.avoid[0]?.site?.distance).toBe(2000)
+  })
+})
+
+describe('describeAddress', () => {
+  const codes = new Uint8Array(AMENITIES.length)
+  codes[AMENITIES.indexOf('coffee')] = 20
+  codes[AMENITIES.indexOf('gym')] = 200
+  const chunk: AddressChunk = {
+    cell: 'chunk',
+    count: 1,
+    distanceStep: 10,
+    lon: Float64Array.of(center.lon),
+    lat: Float64Array.of(center.lat),
+    codes,
+  }
+  const detailGrid = grids[1]
+  if (detailGrid === undefined) throw new Error('Missing fixture grid')
+
+  it('uses the walk distance of the address and the avoid row of its hexagon', () => {
+    const selection: Selection = { ...empty, amenities: ['coffee', 'gym'], avoid: ['airport'] }
+    const detail = describeAddress(chunk, 0, '1 A St', detailGrid, selection, placesByAmenity)
+    expect(detail.kind).toBe('address')
+    expect(detail.label).toBe('1 A St')
+    expect(detail.cell).toBe(cell)
+    expect(detail.amenities.map((row) => [row.walkDistance, row.withinRadius])).toEqual([
+      [200, true],
+      [null, false],
+    ])
+    expect(detail.avoid[0]?.site?.distance).toBe(950)
+    expect(detail.tooCloseCount).toBe(1)
+  })
+
+  it('has no avoid rows for an address outside the grid', () => {
+    const far = { ...chunk, lon: Float64Array.of(-122.5), lat: Float64Array.of(38.5) }
+    const detail = describeAddress(far, 0, 'Far', detailGrid, { ...empty, avoid: ['airport'] }, placesByAmenity)
+    expect(detail.avoid).toEqual([])
   })
 })

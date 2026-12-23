@@ -1,6 +1,6 @@
 import { Popup, type Map as MapLibreMap } from 'maplibre-gl'
 
-import { hexCenter } from './hex-features'
+import type { LonLat } from './hex-detail'
 
 const EDGE_MARGIN = 16
 // The sidebar covers the left part of the map: 16 px of margin and 340 px of width.
@@ -23,10 +23,10 @@ export function createDetailPopup(): Popup {
   })
 }
 
-export function showDetailPopup(map: MapLibreMap, popup: Popup, detail: HTMLElement, cell: string): void {
+export function showDetailPopup(map: MapLibreMap, popup: Popup, detail: HTMLElement, position: LonLat): void {
   // To set the content again on each slider step would reset its scroll position.
   if (popup.getElement()?.contains(detail) !== true) popup.setDOMContent(detail)
-  popup.setLngLat(hexCenter(cell))
+  popup.setLngLat(position)
   if (!popup.isOpen()) popup.addTo(map)
 }
 

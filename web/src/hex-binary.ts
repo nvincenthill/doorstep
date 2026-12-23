@@ -97,3 +97,17 @@ export function walkDistanceAt(table: DistanceColumns, amenityIndex: number, ind
   const distance = distanceAt(table, amenityIndex, index)
   return distance <= MAX_WALK_METERS ? distance : null
 }
+
+// The pipeline writes the cells sorted, and all ids at one resolution have the
+// same length, so string order is id order. indexOf over 382k cells is too slow
+// for thousands of address dots.
+export function findCellIndex(cells: ReadonlyArray<string>, cell: string): number {
+  const search = (low: number, high: number): number => {
+    if (low > high) return -1
+    const middle = Math.floor((low + high) / 2)
+    const value = cells[middle] ?? ''
+    if (value === cell) return middle
+    return value < cell ? search(middle + 1, high) : search(low, middle - 1)
+  }
+  return search(0, cells.length - 1)
+}

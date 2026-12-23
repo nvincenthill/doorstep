@@ -4,6 +4,16 @@ import './styles.css'
 import { getHexagonAreaAvg } from 'h3-js'
 import type { Map as MapLibreMap, Popup } from 'maplibre-gl'
 
+import {
+  addressLabel,
+  decodeAddressChunk,
+  parseAddressIndex,
+  parseAddressText,
+  type AddressChunkInfo,
+  type AddressIndex,
+} from './address-binary'
+import { addressFeatureCollection } from './address-features'
+import { chunksInBounds, createChunkCache, type ChunkCache, type LoadedChunk } from './address-loader'
 import { AMENITIES, AMENITY_LABELS, DEFAULT_AMENITIES } from './amenities'
 import { amenityIcon } from './amenity-icon'
 import { AVOID_LABELS, AVOID_TYPES } from './avoid'
@@ -13,16 +23,19 @@ import { createDetailPopup, panPopupIntoView, POPUP_MIN_WIDTH, showDetailPopup }
 import { requireElement } from './dom'
 import { walkMinutes } from './geo'
 import { decodeHexes, gunzipIfNeeded, parseHexMeta } from './hex-binary'
-import { describeHex, type HexGrid } from './hex-detail'
+import { describeAddress, describeHex, type Detail, type HexGrid } from './hex-detail'
 import { allIndexes, hexFeatureCollection } from './hex-features'
 import { computeCenters, indexesInBounds, padBounds, shouldReloadDetail, type Bounds, type HexCenters } from './hex-viewport'
 import {
   addHexLayers,
+  ADDRESS_ZOOM,
   createMap,
   DETAIL_ZOOM,
-  onHexClick,
+  onMapClick,
+  setAddresses,
   setDetailHexes,
-  setHexFillColor,
+  setMatchColor,
+  setSelectedAddress,
   setSelectedCell,
   viewBounds,
 } from './map'
@@ -31,9 +44,13 @@ import { createChips, renderDetail, renderRadius, renderSummary, syncChips } fro
 import { countMatches, fillColorExpression, type Selection } from './scoring'
 import { selectAmenity, selectAvoidType } from './selection'
 
+type Selected =
+  | { readonly kind: 'hex'; readonly cell: string }
+  | { readonly kind: 'address'; readonly chunk: string; readonly index: number }
+
 interface AppState {
   readonly selection: Selection
-  readonly selectedCell: string | null
+  readonly selected: Selected | null
 }
 
 interface AppData {
@@ -41,12 +58,14 @@ interface AppData {
   readonly detail: HexGrid
   readonly detailCenters: HexCenters
   readonly placesByAmenity: PlacesByAmenity
+  readonly addressIndex: AddressIndex
 }
 
 interface AppContext extends AppData {
   readonly map: MapLibreMap
   readonly detailPopup: Popup
   readonly hexAreaKm2: number
+  readonly addressChunks: ChunkCache
 }
 
 // Load the detail hexes a little before they show, and for a margin around the
@@ -55,6 +74,9 @@ const DETAIL_PREFETCH_ZOOM = DETAIL_ZOOM - 0.5
 const DETAIL_VIEW_PADDING = 0.5
 // A guard for very large screens: past this, keep the old detail data.
 const MAX_DETAIL_HEXES = 60_000
+const ADDRESS_PREFETCH_ZOOM = ADDRESS_ZOOM - 0.5
+// About 12 chunks of a dense city, or 100 MB of decoded addresses at most.
+const MAX_CACHED_CHUNKS = 12
 
 const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 
@@ -79,9 +101,9 @@ const ui = {
   status: requireElement('status', HTMLDivElement),
 }
 
-function placeDetail(context: AppContext, selectedCell: string | null): void {
-  if (selectedCell !== null && popupLayout.matches) {
-    showDetailPopup(context.map, context.detailPopup, ui.detail, selectedCell)
+function placeDetail(context: AppContext, detail: Detail | null): void {
+  if (detail !== null && popupLayout.matches) {
+    showDetailPopup(context.map, context.detailPopup, ui.detail, detail.position)
     // A new filter can add rows while the popup stays open.
     panPopupIntoView(context.map, context.detailPopup)
     return
@@ -99,10 +121,24 @@ function revealDetail(context: AppContext): void {
   ui.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 }
 
+function describeSelected(context: AppContext, selected: Selected | null, selection: Selection): Detail | null {
+  if (selected === null) return null
+  if (selected.kind === 'hex') {
+    return describeHex(selected.cell, [context.detail, context.overview], selection, context.placesByAmenity)
+  }
+  // The chunk of a selected dot is on the map, so it is in the cache.
+  const loaded = context.addressChunks.peek(selected.chunk)
+  if (loaded === undefined) return null
+  const label = addressLabel(loaded.text, selected.index)
+  return describeAddress(loaded.chunk, selected.index, label, context.detail, selection, context.placesByAmenity)
+}
+
 function render(context: AppContext, state: AppState, update: (next: AppState) => void): void {
-  const { selection, selectedCell } = state
-  setHexFillColor(context.map, fillColorExpression(selection))
-  setSelectedCell(context.map, selectedCell)
+  const { selection, selected } = state
+  setMatchColor(context.map, fillColorExpression(selection))
+  const detail = describeSelected(context, selected, selection)
+  setSelectedCell(context.map, detail?.kind === 'hex' ? detail.cell : null)
+  setSelectedAddress(context.map, detail?.kind === 'address' ? detail.position : null)
   syncChips(ui.chips, ui.amenityCount, selection.amenities)
   syncChips(ui.avoidChips, ui.avoidCount, selection.avoid)
   ui.radiusGroup.hidden = selection.amenities.length === 0
@@ -112,12 +148,8 @@ function render(context: AppContext, state: AppState, update: (next: AppState) =
   ui.walkHint.textContent = `About ${walkMinutes(selection.radius)} min`
   const counts = countMatches(context.detail.hexes, context.detail.avoid, selection)
   renderSummary(ui.summaryHeadline, ui.summaryDetail, ui.legend, counts, selection, context.hexAreaKm2)
-  const detail =
-    selectedCell === null
-      ? null
-      : describeHex(selectedCell, [context.detail, context.overview], selection, context.placesByAmenity)
-  renderDetail(ui.detail, detail, selection, () => update({ ...state, selectedCell: null }))
-  placeDetail(context, selectedCell)
+  renderDetail(ui.detail, detail, selection, () => update({ ...state, selected: null }))
+  placeDetail(context, detail)
 }
 
 function startApp(context: AppContext, initial: AppState): void {
@@ -148,7 +180,11 @@ function startApp(context: AppContext, initial: AppState): void {
   ui.radius.addEventListener('input', () =>
     update({ ...state, selection: { ...state.selection, radius: Number(ui.radius.value) } }),
   )
-  onHexClick(context.map, (cell) => update({ ...state, selectedCell: cell }, () => revealDetail(context)))
+  const select = (selected: Selected | null): void => update({ ...state, selected }, () => revealDetail(context))
+  onMapClick(context.map, {
+    onAddress: (chunk, index) => select({ kind: 'address', chunk, index }),
+    onHex: (cell) => select(cell === null ? null : { kind: 'hex', cell }),
+  })
   popupLayout.addEventListener('change', () => update(state))
   context.map.on('resize', () => {
     if (context.detailPopup.isOpen()) panPopupIntoView(context.map, context.detailPopup)
@@ -170,6 +206,38 @@ function startDetailLoading(context: AppContext): void {
   }
   context.map.on('moveend', refresh)
   refresh()
+}
+
+function startAddressLoading(context: AppContext): void {
+  // Each move starts a new request. Only the newest one may draw its dots.
+  let latest = 0
+  const refresh = (): void => {
+    if (context.map.getZoom() < ADDRESS_PREFETCH_ZOOM) return
+    const request = latest + 1
+    latest = request
+    const area = padBounds(viewBounds(context.map), DETAIL_VIEW_PADDING)
+    const infos = chunksInBounds(context.addressIndex.chunks, area)
+    Promise.all(infos.map((info) => context.addressChunks.load(info)))
+      .then((loaded) => {
+        if (request !== latest) return
+        const chunks = loaded.map(({ chunk }) => chunk)
+        setAddresses(context.map, addressFeatureCollection(chunks, area, context.detail))
+      })
+      .catch((error: unknown) => {
+        ui.status.textContent = `Could not load the addresses. ${error instanceof Error ? error.message : ''}`
+        ui.status.classList.add('error')
+        ui.status.hidden = false
+      })
+  }
+  context.map.on('moveend', refresh)
+  refresh()
+}
+
+async function loadAddressChunk(info: AddressChunkInfo, distanceStep: number): Promise<LoadedChunk> {
+  const base = `${import.meta.env.BASE_URL}data/addresses/${info.cell}`
+  const [bytes, textJson] = await Promise.all([fetchBytes(`${base}.bin.gz`), fetchJson(`${base}.json`)])
+  const chunk = decodeAddressChunk(info, distanceStep, await gunzipIfNeeded(bytes))
+  return { chunk, text: parseAddressText(textJson, info.count) }
 }
 
 interface BinaryFile {
@@ -197,13 +265,15 @@ async function loadGrid(hexFile: string, avoidFile: string): Promise<HexGrid> {
 
 async function loadData(): Promise<AppData> {
   const base = import.meta.env.BASE_URL
-  const [overview, detail, placesJson] = await Promise.all([
+  const [overview, detail, placesJson, addressJson] = await Promise.all([
     loadGrid('hexes-r9', 'avoid-r9'),
     loadGrid('hexes', 'avoid'),
     fetchJson(`${base}data/places.json`),
+    fetchJson(`${base}data/addresses/index.json`),
   ])
   const placesByAmenity = groupPlacesByAmenity(parsePlacesFile(placesJson).places)
-  return { overview, detail, detailCenters: computeCenters(detail.hexes), placesByAmenity }
+  const addressIndex = parseAddressIndex(addressJson)
+  return { overview, detail, detailCenters: computeCenters(detail.hexes), placesByAmenity, addressIndex }
 }
 
 async function main(): Promise<void> {
@@ -215,7 +285,7 @@ async function main(): Promise<void> {
       avoid: [],
       avoidRadius: Number(ui.avoidRadius.value),
     },
-    selectedCell: null,
+    selected: null,
   }
   const overviewHexes = hexFeatureCollection(data.overview.hexes, data.overview.avoid, allIndexes(data.overview.hexes))
   addHexLayers(map, overviewHexes, fillColorExpression(initial.selection))
@@ -226,9 +296,14 @@ async function main(): Promise<void> {
     detailPopup: createDetailPopup(),
     ...data,
     hexAreaKm2: getHexagonAreaAvg(data.detail.hexes.resolution, 'km2'),
+    addressChunks: createChunkCache(
+      (info) => loadAddressChunk(info, data.addressIndex.distanceStep),
+      MAX_CACHED_CHUNKS,
+    ),
   }
   startApp(context, initial)
   startDetailLoading(context)
+  startAddressLoading(context)
 }
 
 main().catch((error: unknown) => {

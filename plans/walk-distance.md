@@ -52,7 +52,11 @@
   - Change: the avoid distance of an address comes from its 66 m hex in the browser, not from a new search for each address. The error is about the size of the 50 m avoid step, and the address files stay 40 % smaller.
   - Data: the city is the second `address_levels` value (`postal_city` is empty). Some Contra Costa addresses have a numeric code there; they show no city. Street names are upper case in some sources, so the pipeline changes them to "21st St" form.
   - The hex value is now the median of these grouped addresses, so 5 % of the hex values changed by a few meters.
-- [ ] 5. Address dots and the address detail panel, with avoid distances and Zillow links.
+- [x] 5. Address dots and the address detail panel, with avoid distances and Zillow links.
+  - Result: from zoom 15, the map shows a dot for each address in the view, in the same colors as the hexes. The hexes fade under the dots. A click on a dot shows the address, its walk distances, its avoid distances (from its 66 m hex) and a "This address" Zillow link. Checked in a browser at 21st St in the Mission: 9 chunk files load, no errors, heap 239 MB.
+  - The app loads only the chunks that touch the view, and keeps the last 12 in memory. Only the addresses in the view plus a margin go to the map.
+  - The Zillow address URL (`/homes/<address>_rb/`) is not checked in a real browser yet, the same as the hex links.
+  - Coordination: a dark theme is in progress in the same files. At the user's choice, this commit has only my changes, plus `theme.ts` and the `themeColor` calls on my new lines.
 - [ ] 6. Address search.
 - [ ] 7. Summary in addresses, README, deploy.
 

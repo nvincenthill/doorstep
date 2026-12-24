@@ -1,4 +1,4 @@
-import { TOO_LONG_MINUTES, type CommuteLeg, type CommuteMode } from './commute'
+import { MAX_DRIVE_MINUTES, PARK_MINUTES, TOO_LONG_MINUTES, type CommuteLeg, type CommuteMode } from './commute'
 import type { CommuteGraph, Groups, HomeTable } from './commute-binary'
 import { distanceMeters } from './geo'
 import type { LonLat } from './hex-detail'
@@ -8,6 +8,9 @@ const WALKABLE_FLAG = 0b10000
 const ONE_WAY_FLAG = 0b100000
 const QUANT_MAX = 65535
 const NO_NODE = -1
+// A car to the station makes sense for these lines: they are fast, and their
+// stations have parking. A bus stop does not.
+const RAIL_LINE_PREFIXES = ['BART', 'Caltrain']
 
 // Nodes 0 to nodeCount - 1 are street junctions. The line stops come after them.
 export interface CommuteSearch {
@@ -86,6 +89,23 @@ function driveMinutesPerMeter(graph: CommuteGraph): ReadonlyArray<number> {
   return graph.meta.speedsKmh.map((speed) => 60 / (speed * 1000))
 }
 
+// The minutes to drive one street toward work, or Infinity when the street is
+// one-way in the other direction.
+function driveStepMinutes(
+  graph: CommuteGraph,
+  driveRates: ReadonlyArray<number>,
+  edge: number,
+  againstTraffic: boolean,
+): number {
+  const flags = graph.streets.flags[edge] ?? 0
+  if (againstTraffic && (flags & ONE_WAY_FLAG) !== 0) return Infinity
+  return (graph.streets.meters[edge] ?? 0) * (driveRates[flags & SPEED_CLASS_MASK] ?? Infinity)
+}
+
+function usesTransit(mode: CommuteMode): boolean {
+  return mode === 'transit' || mode === 'car-train'
+}
+
 // The search starts at work and goes backward, so one search gives the time
 // from every home. A one-way street must thus be used from its end to its start.
 export function searchFromWork(
@@ -115,8 +135,7 @@ export function searchFromWork(
     const meters = streets.meters[edge] ?? 0
     const base = minutes[to] ?? 0
     if (mode === 'drive') {
-      if (againstTraffic && (flags & ONE_WAY_FLAG) !== 0) return
-      reach(from, to, base + meters * (driveRates[flags & SPEED_CLASS_MASK] ?? Infinity))
+      reach(from, to, base + driveStepMinutes(graph, driveRates, edge, againstTraffic))
       return
     }
     if ((flags & WALKABLE_FLAG) !== 0) reach(from, to, base + meters * walkRate)
@@ -124,7 +143,7 @@ export function searchFromWork(
   const visitStreetNode = (node: number): void => {
     eachItem(streets.byEnd, node, (edge) => reachByStreet(edge, streets.start[edge] ?? 0, node, false))
     eachItem(streets.byStart, node, (edge) => reachByStreet(edge, streets.end[edge] ?? 0, node, true))
-    if (mode !== 'transit') return
+    if (!usesTransit(mode)) return
     eachItem(transit.stopsByNode, node, (stop) => {
       reach(meta.nodeCount + stop, node, (minutes[node] ?? 0) + (transit.stopMeters[stop] ?? 0) * walkRate)
     })
@@ -191,7 +210,12 @@ export function legsToWork(
   search: CommuteSearch,
   homeNode: number,
   homeMeters = 0,
+  parkAndRide: ParkAndRideSearch | null = null,
 ): ReadonlyArray<CommuteLeg> | null {
+  const car = carTripMinutes(graph, parkAndRide, homeNode, homeMeters)
+  if (parkAndRide !== null && car < transitTripMinutes(graph, search, homeNode, homeMeters)) {
+    return carLegs(graph, search, parkAndRide, homeNode, homeMeters)
+  }
   if (!Number.isFinite(search.minutes[homeNode] ?? Infinity)) return null
   const path = pathToWork(search, homeNode)
   const first: CommuteLeg = {
@@ -203,6 +227,30 @@ export function legsToWork(
   return joinLegs([first, ...hops])
 }
 
+// The drive to the station, the time to park and walk to the platform, the
+// wait, and then the transit trip from that station.
+function carLegs(
+  graph: CommuteGraph,
+  search: CommuteSearch,
+  parkAndRide: ParkAndRideSearch,
+  homeNode: number,
+  homeMeters: number,
+): ReadonlyArray<CommuteLeg> {
+  const { meta, transit } = graph
+  const stop = parkAndRide.station[homeNode] ?? 0
+  const path = pathToWork(search, meta.nodeCount + stop)
+  const hops = path.slice(1).flatMap((node, index) => hopLegs(graph, search, path[index] ?? 0, node))
+  const drive = homeMinutes(graph, 'drive', homeMeters) + (parkAndRide.driveMinutes[homeNode] ?? 0)
+  const walk = PARK_MINUTES + (transit.stopMeters[stop] ?? 0) / meta.walkMetersPerMinute
+  const line = meta.lines[transit.line[stop] ?? 0] ?? null
+  return joinLegs([
+    { kind: 'drive', minutes: drive, line: null },
+    { kind: 'walk', minutes: walk, line: null },
+    { kind: 'wait', minutes: (transit.waitSeconds[stop] ?? 0) / 60, line },
+    ...hops,
+  ])
+}
+
 // The way from the center of a hexagon to its street node. A car uses the
 // slowest road speed there.
 function homeMinutes(graph: CommuteGraph, mode: CommuteMode, meters: number): number {
@@ -210,11 +258,31 @@ function homeMinutes(graph: CommuteGraph, mode: CommuteMode, meters: number): nu
   return meters / graph.meta.walkMetersPerMinute
 }
 
-// Whole minutes, rounded up, so a commute that is a little too long does not pass.
-export function gridMinutes(graph: CommuteGraph, search: CommuteSearch, homes: HomeTable): Uint8Array {
-  const minutesPerMeter = homeMinutes(graph, search.mode, 1)
+// The time of the car trip from the center of a hexagon, which starts with
+// the way to its street node by car.
+function carTripMinutes(graph: CommuteGraph, parkAndRide: ParkAndRideSearch | null, node: number, meters: number): number {
+  if (parkAndRide === null) return Infinity
+  return (parkAndRide.minutes[node] ?? Infinity) + homeMinutes(graph, 'drive', meters)
+}
+
+function transitTripMinutes(graph: CommuteGraph, search: CommuteSearch, node: number, meters: number): number {
+  return (search.minutes[node] ?? Infinity) + homeMinutes(graph, search.mode, meters)
+}
+
+// Whole minutes, rounded up, so a commute that is a little too long does not
+// pass. With a park-and-ride search, each hexagon gets the shorter trip.
+export function gridMinutes(
+  graph: CommuteGraph,
+  search: CommuteSearch,
+  homes: HomeTable,
+  parkAndRide: ParkAndRideSearch | null = null,
+): Uint8Array {
   return Uint8Array.from(homes.node, (node, index) => {
-    const total = (search.minutes[node] ?? Infinity) + (homes.meters[index] ?? 0) * minutesPerMeter
+    const meters = homes.meters[index] ?? 0
+    const total = Math.min(
+      transitTripMinutes(graph, search, node, meters),
+      carTripMinutes(graph, parkAndRide, node, meters),
+    )
     return Math.min(TOO_LONG_MINUTES, Math.ceil(total))
   })
 }
@@ -255,4 +323,91 @@ export function nearestHomeNode(graph: CommuteGraph, homes: HomeTable, position:
     bestMeters = meters
   })
   return best
+}
+
+export function isRailLine(name: string): boolean {
+  return RAIL_LINE_PREFIXES.some((prefix) => name === prefix || name.startsWith(`${prefix} `))
+}
+
+// The time from the street node of each rail stop to work: board, ride and
+// walk. A stop where the best trip is to step off at once starts no drive,
+// because that trip is a walk from a parked car, not park and ride.
+interface StationStart {
+  readonly node: number
+  readonly stop: number
+  readonly minutes: number
+}
+
+function stationStarts(graph: CommuteGraph, transitSearch: CommuteSearch): ReadonlyArray<StationStart> {
+  const { meta, transit } = graph
+  const walkRate = 1 / meta.walkMetersPerMinute
+  const rides = (stop: number): boolean => (transitSearch.next[meta.nodeCount + stop] ?? NO_NODE) >= meta.nodeCount
+  return Array.from({ length: meta.stopCount }, (_, stop) => stop)
+    .filter((stop) => isRailLine(meta.lines[transit.line[stop] ?? 0] ?? '') && rides(stop))
+    .map((stop) => ({
+      node: transit.stopNode[stop] ?? 0,
+      stop,
+      minutes:
+        (transitSearch.minutes[meta.nodeCount + stop] ?? Infinity) +
+        (transit.stopMeters[stop] ?? 0) * walkRate +
+        (transit.waitSeconds[stop] ?? 0) / 60 +
+        PARK_MINUTES,
+    }))
+}
+
+export interface ParkAndRideSearch {
+  // The time from each street node to work by car and train.
+  readonly minutes: Float32Array
+  // The drive time from each street node to its station.
+  readonly driveMinutes: Float32Array
+  // The next node on the drive, or -1 at the station.
+  readonly next: Int32Array
+  // The rail stop where the drive ends, or -1.
+  readonly station: Int32Array
+}
+
+// One drive search from all the stations at the same time. A node keeps only
+// its best total, so a node behind it cannot use a slower station that is a
+// shorter drive. An exact search would need one search for each station; this
+// can only make a trip slower, and the transit trip stays a lower limit.
+export function searchParkAndRide(graph: CommuteGraph, transitSearch: CommuteSearch, limit: number): ParkAndRideSearch {
+  const { meta, streets } = graph
+  const minutes = new Float32Array(meta.nodeCount).fill(Infinity)
+  const driveMinutes = new Float32Array(meta.nodeCount).fill(Infinity)
+  const next = new Int32Array(meta.nodeCount).fill(NO_NODE)
+  const station = new Int32Array(meta.nodeCount).fill(NO_NODE)
+  const done = new Uint8Array(meta.nodeCount)
+  const starts = stationStarts(graph, transitSearch)
+  const queue = createNodeQueue(1 + meta.edgeCount * 2 + starts.length)
+  const driveRates = driveMinutesPerMeter(graph)
+
+  const reach = (from: number, to: number, stepMinutes: number): void => {
+    const total = (minutes[to] ?? 0) + stepMinutes
+    const drive = (driveMinutes[to] ?? 0) + stepMinutes
+    if (total > limit || drive > MAX_DRIVE_MINUTES || total >= (minutes[from] ?? 0)) return
+    minutes[from] = total
+    driveMinutes[from] = drive
+    next[from] = to
+    station[from] = station[to] ?? NO_NODE
+    queue.add(from, total)
+  }
+  starts.forEach((start) => {
+    if (start.minutes > limit || start.minutes >= (minutes[start.node] ?? 0)) return
+    minutes[start.node] = start.minutes
+    driveMinutes[start.node] = 0
+    station[start.node] = start.stop
+    queue.add(start.node, start.minutes)
+  })
+  while (queue.firstMinutes() < Infinity) {
+    const node = queue.takeFirst()
+    if (done[node] === 1) continue
+    done[node] = 1
+    eachItem(streets.byEnd, node, (edge) => {
+      reach(streets.start[edge] ?? 0, node, driveStepMinutes(graph, driveRates, edge, false))
+    })
+    eachItem(streets.byStart, node, (edge) => {
+      reach(streets.end[edge] ?? 0, node, driveStepMinutes(graph, driveRates, edge, true))
+    })
+  }
+  return { minutes, driveMinutes, next, station }
 }

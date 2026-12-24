@@ -14,7 +14,7 @@ The user enters a work address, selects a way to travel (walk, drive or transit)
 ## Non-Goals
 - Live traffic, rush-hour traffic or live delays.
 - Exact departure times. The times are averages.
-- Park and ride, bicycle, taxi, or a separate limit for each leg.
+- Park and ride, bicycle, taxi, or a separate limit for each leg. (Changed: [transit-drive.md](./transit-drive.md) adds park and ride: a drive from home to a BART or Caltrain station.)
 - Directions or a route line on the map.
 - More than one work address.
 - Fares, tolls and parking.

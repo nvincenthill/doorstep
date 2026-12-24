@@ -13,7 +13,7 @@
 - **Real walk distances** on the Overture street network, not straight lines.
 - **A walk limit for each amenity**, for example coffee within 250 m and the rest within 800 m.
 - **Places to avoid**, such as freeways, airports and industrial areas, with a minimum distance.
-- **A commute limit** by walk, drive or transit to a work address, calculated in the browser.
+- **A commute limit** by walk, drive, transit, or car + train (park and ride at BART or Caltrain) to a work address, calculated in the browser.
 - **Results for each address** at street level, and an address search for 3.2 million addresses.
 - **Shareable searches**: the page URL holds the filters.
 - **Links to homes for rent and for sale** on Zillow for a hexagon or an address.
@@ -24,7 +24,7 @@
 2. Move the "Walk up to" slider (200–1500 m). The panel shows the walk time.
 3. To give one place its own distance, click its row and move the slider in the row. "Use default" removes it.
 4. Open "Places to avoid" and select the places that you want to avoid. Set the minimum distance (200 m to 5 km). The map removes the hexagons that are too close. If you avoid schools, the app removes both school types from "Amenities".
-5. Open "Commute" and type a work address. Choose walk, drive or transit, and set the longest commute (10 to 90 min). The map removes the hexagons with a longer commute.
+5. Open "Commute" and type a work address. Choose walk, drive, transit, or car + train, and set the longest commute (10 to 90 min). The map removes the hexagons with a longer commute.
 6. Green hexagons match all your filters. Blue hexagons match some of them. Click "Show results" for the matching area, an address estimate and the map key.
 7. Click a hexagon to see the walk distance to each type, with the name of the nearest place. With a work address, the details also show the commute and its parts, for example a walk, a wait, a BART ride and a walk.
 8. Zoom in to street level (zoom 15). Each address is a dot in the same colors. Click a dot for the walk distances of that address. Or type an address in "Find an address".
@@ -118,6 +118,7 @@ Overture S3 (GeoParquet) ──DuckDB──► scripts/extract_places.py ──�
   - Overture has copies of well-known parks at the wrong place, for example "Redwood Regional Park Oakland" in downtown Oakland, 8.7 km from the park. `scripts/park_copies.py` drops a park record that is more than 6 km from the main group of records with the same name (39 records, many of them Yosemite). Common names such as "Veterans Park" are not checked, because many towns have a real park with that name. A famous park outside the Bay Area with two copies close together can still pass.
 - **What counts as a place to avoid is also a judgment call.** It is in `scripts/avoid.py`. Solar, battery, wind and hydro plants do not count. Freeway ramps, tunnels, heliports and former landfills do not count.
 - **Commute times are averages.** A line with few vehicles has the largest error. Drive times have no traffic, so a rush-hour drive takes longer. The walk uses streets for cars only, so it misses footpaths.
+- **Car + train is park and ride at BART and Caltrain only.** A second search drives from all the stations at the same time (at most 20 min, plus 3 min to park). Each node keeps only its best total, so in rare cases a home misses a slower station that is a shorter drive. One search for each station would be exact, but about 80 times slower. Parking is always free in the model.
 - **Transit schedules expire.** The feeds are from December 2026. Run `build_commute.py` again after a large service change.
 - **Distance is not noise.** The app does not know flight paths, wind or sound walls.
 - **"Where can I live" means "where there are buildings".** The data has no rent, no zoning and no info about which buildings are homes.

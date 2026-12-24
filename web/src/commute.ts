@@ -1,23 +1,29 @@
 import type { LonLat } from './hex-detail'
 
-export const COMMUTE_MODES = ['walk', 'drive', 'transit'] as const
+export const COMMUTE_MODES = ['walk', 'drive', 'transit', 'car-train'] as const
 export type CommuteMode = (typeof COMMUTE_MODES)[number]
 
 export const COMMUTE_MODE_LABELS: Readonly<Record<CommuteMode, string>> = {
   walk: 'Walk',
   drive: 'Drive',
   transit: 'Transit',
+  'car-train': 'Car + train',
 }
 
 export const COMMUTE_MODE_HINTS: Readonly<Record<CommuteMode, string>> = {
   walk: 'Home to work',
   drive: 'Average, without traffic',
   transit: 'Average weekday',
+  'car-train': 'Drive to BART or Caltrain',
 }
 
 // The largest value of the slider. A longer commute is "too long".
 export const MAX_COMMUTE_MINUTES = 90
 export const TOO_LONG_MINUTES = MAX_COMMUTE_MINUTES + 1
+
+// Car + train: the longest drive to the station, and the time to park there.
+export const MAX_DRIVE_MINUTES = 20
+export const PARK_MINUTES = 3
 
 export interface Workplace extends LonLat {
   readonly label: string

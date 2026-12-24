@@ -7,7 +7,16 @@ import {
   type CommuteTimes,
 } from './commute'
 import type { CommuteGraph, HomeTable } from './commute-binary'
-import { gridMinutes, legsToWork, nearestHomeNode, roundLegs, searchFromWork, type CommuteSearch } from './commute-search'
+import {
+  gridMinutes,
+  legsToWork,
+  nearestHomeNode,
+  roundLegs,
+  searchFromWork,
+  searchParkAndRide,
+  type CommuteSearch,
+  type ParkAndRideSearch,
+} from './commute-search'
 import type { LonLat } from './hex-detail'
 
 export interface TimesRequest {
@@ -54,6 +63,8 @@ export type CommuteEngine = (request: CommuteRequest) => Promise<CommuteResponse
 interface FinishedSearch {
   readonly id: number
   readonly result: CommuteSearch
+  // Only in the Car + train mode.
+  readonly parkAndRide: ParkAndRideSearch | null
   readonly times: CommuteTimes
 }
 
@@ -75,11 +86,12 @@ export function createCommuteEngine(loadData: (dataFolder: string) => Promise<Co
     const { graph, homes } = await load(request.dataFolder)
     const workNode = nearestHomeNode(graph, homes.detail, request.work)
     const result = searchFromWork(graph, request.mode, workNode, MAX_COMMUTE_MINUTES)
+    const parkAndRide = request.mode === 'car-train' ? searchParkAndRide(graph, result, MAX_COMMUTE_MINUTES) : null
     const times = {
-      overview: gridMinutes(graph, result, homes.overview),
-      detail: gridMinutes(graph, result, homes.detail),
+      overview: gridMinutes(graph, result, homes.overview, parkAndRide),
+      detail: gridMinutes(graph, result, homes.detail, parkAndRide),
     }
-    last = { id: request.search, result, times }
+    last = { id: request.search, result, parkAndRide, times }
     return { kind: 'times', search: request.search, times }
   }
   const findLegs = async (request: LegsRequest): Promise<CommuteResponse | null> => {
@@ -89,7 +101,8 @@ export function createCommuteEngine(loadData: (dataFolder: string) => Promise<Co
     const { grid, index } = request.spot
     const total = finished.times[grid][index] ?? TOO_LONG_MINUTES
     const node = homes[grid].node[index]
-    const legs = node === undefined ? null : legsToWork(graph, finished.result, node, homes[grid].meters[index])
+    const meters = homes[grid].meters[index]
+    const legs = node === undefined ? null : legsToWork(graph, finished.result, node, meters, finished.parkAndRide)
     const rounded = legs === null || total === TOO_LONG_MINUTES ? [] : roundLegs(legs, total)
     return { kind: 'legs', search: request.search, spot: request.spot, legs: rounded }
   }

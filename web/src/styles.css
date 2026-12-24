@@ -189,8 +189,10 @@ h1 {
   outline: 2px solid var(--accent);
 }
 
+/* Four labels of different lengths: equal widths would wrap the longest one on a phone. */
 .commute-modes label {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 
 .commute-legs {

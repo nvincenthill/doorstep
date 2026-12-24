@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { decodeHomes, decodeStreets, decodeTransit, groupByKey, parseCommuteMeta } from './commute-binary'
+import { isRailLine } from './commute-search'
 
 const META = {
   bounds: [-123, 37, -122, 38],
@@ -100,5 +103,15 @@ describe('decodeHomes', () => {
 
   it('refuses a file for a different grid', () => {
     expect(() => decodeHomes(new Uint8Array(6), 2)).toThrow('commute-hexes')
+  })
+})
+
+// Checks that the pipeline still names the rail lines the way that the app expects.
+describe('the generated commute metadata', () => {
+  it('has BART and Caltrain lines', () => {
+    const meta = parseCommuteMeta(JSON.parse(readFileSync(new URL('../public/data/commute.json', import.meta.url), 'utf8')))
+    const rail = meta.lines.filter(isRailLine)
+    expect(rail.some((line) => line.startsWith('BART'))).toBe(true)
+    expect(rail.some((line) => line.startsWith('Caltrain'))).toBe(true)
   })
 })

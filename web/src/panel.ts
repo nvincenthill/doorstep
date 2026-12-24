@@ -2,7 +2,16 @@ import { AMENITY_LABELS } from './amenities'
 import { amenityIcon } from './amenity-icon'
 import { AVOID_LABELS } from './avoid'
 import type { AvoidSite } from './avoid-binary'
-import { COMMUTE_MODE_LABELS, MAX_COMMUTE_MINUTES, TOO_LONG_MINUTES, type CommuteDetail, type CommuteLeg, type CommuteMode } from './commute'
+import {
+  COMMUTE_MODE_LABELS,
+  MAX_COMMUTE_MINUTES,
+  MAX_DRIVE_MINUTES,
+  PARK_MINUTES,
+  TOO_LONG_MINUTES,
+  type CommuteDetail,
+  type CommuteLeg,
+  type CommuteMode,
+} from './commute'
 import { element } from './dom'
 import { formatDistance, walkMinutes } from './geo'
 import type { AmenityDetail, AvoidDetail, Detail } from './hex-detail'
@@ -226,6 +235,7 @@ const COMMUTE_NOTES: Readonly<Record<CommuteMode, string>> = {
   walk: 'The walk starts at the center of the hexagon.',
   drive: 'Average speeds, without heavy traffic or the time to park.',
   transit: 'Average weekday times from 7:00 to 9:00. The wait is half of the time between vehicles.',
+  'car-train': `A drive of up to ${MAX_DRIVE_MINUTES} min to BART or Caltrain, ${PARK_MINUTES} min to park, then transit. Used only when it is faster.`,
 }
 
 export function legText(leg: CommuteLeg): string {

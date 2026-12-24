@@ -52,7 +52,14 @@ export function createMap(container: HTMLElement): Promise<MapLibreMap> {
     void styleReady.then(() => map.setGlobalStateProperty('theme', next))
   })
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-  return new Promise((resolve) => map.once('load', () => resolve(map)))
+  return new Promise((resolve, reject) => {
+    // A failed style has no load event. After the style is ready, a missing tile is not fatal.
+    const failure = map.on('error', () => reject(new Error('The base map is unavailable.')))
+    void styleReady.then(() => {
+      failure.unsubscribe()
+      resolve(map)
+    })
+  })
 }
 
 // Put the hexes under the basemap labels, so street and place names stay readable.

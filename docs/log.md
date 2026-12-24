@@ -63,3 +63,4 @@
 - 2026-12-23 17:05 — Compare house numbers across all files for a street. A search for 5981 Mission St now finds 5982. Accept the short forms in suggestions, prefer the full city name and retry a failed street download.
 - 2026-12-23 17:06 — Read shared filters on a change to the URL in the same tab. Use the defaults for invalid distances so the slider, label and map agree. Drop a custom limit if the default ends at that value.
 - 2026-12-23 17:09 — Clear the route on a change of travel mode or work address. This prevents transit legs under Drive. Show each new address at the top of the phone panel, even if another result arrived in the same frame.
+- 2026-12-23 17:11 — Stop a failed map load and offer Reload. Wait for the base style before the panel accepts input. Clear the address error when the next map view succeeds or the user zooms out.

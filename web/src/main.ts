@@ -516,7 +516,7 @@ function startApp(context: AppContext, initial: AppState): void {
   render(context, state, closeDetail, rowHandlers)
   loadPlaces()
     .then((places) => update({ ...state, places }))
-    .catch((error: unknown) => showError(`Could not load the place names. ${errorText(error)}`))
+    .catch((error: unknown) => showError('places', `Could not load the place names. ${errorText(error)}`))
 }
 
 // The 1.6 MB of names are only for the details, so they load after the map shows.
@@ -529,10 +529,15 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : ''
 }
 
-function showError(message: string): void {
+function showError(source: 'map' | 'addresses' | 'places', message: string): void {
+  ui.status.dataset.source = source
   ui.status.textContent = message
   ui.status.classList.add('error')
   ui.status.hidden = false
+}
+
+function clearAddressError(): void {
+  if (ui.status.dataset.source === 'addresses') ui.status.hidden = true
 }
 
 // Returns a function that builds the features again, for new commute times.
@@ -561,9 +566,12 @@ function startAddressLoading(context: AppContext, commuteTimes: () => CommuteTim
   // Each move starts a new request. Only the newest one may draw its dots.
   let latest = 0
   const refresh = (): void => {
-    if (context.map.getZoom() < ADDRESS_PREFETCH_ZOOM) return
     const request = latest + 1
     latest = request
+    if (context.map.getZoom() < ADDRESS_PREFETCH_ZOOM) {
+      clearAddressError()
+      return
+    }
     const area = padBounds(viewBounds(context.map), DETAIL_VIEW_PADDING)
     const infos = chunksInBounds(context.addressIndex.chunks, area)
     Promise.all(infos.map((info) => context.addressChunks.load(info)))
@@ -571,8 +579,11 @@ function startAddressLoading(context: AppContext, commuteTimes: () => CommuteTim
         if (request !== latest) return
         const chunks = loaded.map(({ chunk }) => chunk)
         setAddresses(context.map, addressFeatureCollection(chunks, area, context.detail, commuteTimes()?.detail))
+        clearAddressError()
       })
-      .catch((error: unknown) => showError(`Could not load the addresses. ${errorText(error)}`))
+      .catch((error: unknown) => {
+        if (request === latest) showError('addresses', `Could not load the addresses. ${errorText(error)}`)
+      })
   }
   context.map.on('moveend', refresh)
   refresh()
@@ -649,7 +660,6 @@ async function main(): Promise<void> {
   const overviewHexes = hexFeatureCollection(data.overview.hexes, data.overview.avoid, allIndexes(data.overview.hexes))
   addHexLayers(map, overviewHexes, fillColorExpression(initial.selection))
   ui.release.textContent = `· ${data.detail.hexes.release}`
-  ui.status.hidden = true
   const context: AppContext = {
     map,
     detailPopup: createDetailPopup(),
@@ -662,9 +672,13 @@ async function main(): Promise<void> {
     ),
   }
   startApp(context, initial)
+  ui.panel.inert = false
+  ui.status.hidden = true
 }
 
 main().catch((error: unknown) => {
-  ui.status.textContent = `Could not load the map data. ${error instanceof Error ? error.message : ''}`
-  ui.status.classList.add('error')
+  showError('map', errorText(error) || 'Could not load the map.')
+  const reload = element('button', { text: 'Reload', attributes: { type: 'button' } })
+  reload.addEventListener('click', () => window.location.reload())
+  ui.status.append(reload)
 })

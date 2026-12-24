@@ -113,6 +113,10 @@ p {
   gap: 8px;
 }
 
+.panel[inert] {
+  opacity: 0.65;
+}
+
 .identity {
   display: flex;
   align-items: center;
@@ -822,8 +826,28 @@ input[type='range']::-moz-range-thumb {
 }
 
 .status.error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(440px, 100% - 32px);
+  overflow-wrap: anywhere;
+  border-radius: var(--radius);
   background: #9f1239;
   color: #fff;
+}
+
+.status button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 8px;
+  background: white;
+  color: #9f1239;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .header-actions {

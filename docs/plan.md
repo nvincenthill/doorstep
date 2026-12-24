@@ -86,6 +86,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Address search — check a street that spans several files, similar city names, pasted addresses and a failed download.
 - [x] Shared filters — check bad links, changes in the same tab, slider limits and conflicts between filters.
 - [x] Commute and map details — check a change of address or mode, late results and the phone layout.
+- [x] Map startup — block form submission until the app is ready. Check recovery from failed map and address downloads.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

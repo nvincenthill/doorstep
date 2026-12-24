@@ -13,6 +13,7 @@ from overture import (
     connect,
     theme_path,
 )
+from park_copies import drop_distant_park_copies
 
 OptionalText = str | None
 PlaceRow = tuple[
@@ -63,7 +64,10 @@ def to_amenity_places(rows: list[PlaceRow]) -> list[Place]:
 def main() -> None:
     with zipfile.ZipFile(download_feed("BART")) as feed:
         stations = read_bart_stations(feed)
-    places = use_official_bart_stations(to_amenity_places(query_places()), stations)
+    amenity_places = to_amenity_places(query_places())
+    without_copies = drop_distant_park_copies(amenity_places)
+    print(f"Dropped {len(amenity_places) - len(without_copies)} distant park copies")
+    places = use_official_bart_stations(without_copies, stations)
     station_count = len({name for name, *_ in stations})
     print(f"{station_count} BART stations, {len(stations)} entrances")
     counts = Counter(amenity for _, amenity, _, _ in places)

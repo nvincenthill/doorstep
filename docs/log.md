@@ -64,3 +64,5 @@
 - 2026-12-23 17:06 — Read shared filters on a change to the URL in the same tab. Use the defaults for invalid distances so the slider, label and map agree. Drop a custom limit if the default ends at that value.
 - 2026-12-23 17:09 — Clear the route on a change of travel mode or work address. This prevents transit legs under Drive. Show each new address at the top of the phone panel, even if another result arrived in the same frame.
 - 2026-12-23 17:11 — Stop a failed map load and offer Reload. Wait for the base style before the panel accepts input. Clear the address error when the next map view succeeds or the user zooms out.
+- 2026-12-23 17:40 — Drop wrong copies of well-known parks (39 records), such as "Redwood Regional Park Oakland" downtown. A land-use check dropped 29 % of real parks, so the rule uses the place records of each park name instead.
+- 2026-12-23 17:40 — A transit commute to 43504 Southerland Way, Fremont reaches few areas. This is correct: the nearest regular bus is a 2 km walk and BART is a 4.2 km walk. Walk-only edges (footways, paths) in the commute graph did not change this, and they added 0.9 MB, so the change was not kept.

@@ -85,7 +85,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Sidebar polish — reduce repeated labels and dividers. Keep active limits visible. Give Share and the coffee action separate buttons and check both dialogs on desktop and phone.
 - [x] Address search — check a street that spans several files, similar city names, pasted addresses and a failed download.
 - [x] Shared filters — check bad links, changes in the same tab, slider limits and conflicts between filters.
-- [ ] Commute and map details — check a change of address or mode, late results and the phone layout.
+- [x] Commute and map details — check a change of address or mode, late results and the phone layout.
 
 ## Stretch
 - Park polygons from the `base` land-use theme, with the distance measured to the park edge.

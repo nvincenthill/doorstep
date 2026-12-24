@@ -122,6 +122,7 @@ const ADDRESS_PREFETCH_ZOOM = ADDRESS_ZOOM - 0.5
 const MAX_CACHED_CHUNKS = 12
 
 const DEFAULT_COMMUTE_MODE: CommuteMode = 'transit'
+const COMMUTE_PENDING = 'Finding the commute times…'
 
 const popupLayout = window.matchMedia(`(min-width: ${POPUP_MIN_WIDTH}px)`)
 
@@ -204,8 +205,8 @@ function revealDetail(context: AppContext): void {
     ui.detail.parentElement?.scrollTo(0, 0)
     return
   }
-  // On a phone the details sit below the fold of the bottom sheet, so bring them into view.
-  ui.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  // A second address can replace a long detail that the person scrolled to the end.
+  ui.detail.scrollIntoView({ block: 'start', behavior: 'smooth' })
 }
 
 function describeSelected(context: AppContext, state: AppState): Detail | null {
@@ -249,6 +250,9 @@ function formatMinutes(minutes: number): string {
 function renderCommute(commute: CommuteState): void {
   ui.commuteState.textContent =
     commute.workplace === null ? '' : `${COMMUTE_MODE_LABELS[commute.mode]} · ${formatMinutes(commute.maxMinutes)}`
+  if (commute.workplace !== null && commute.times === null) {
+    ui.commuteState.textContent = commute.message === COMMUTE_PENDING ? 'Please wait…' : 'Unavailable'
+  }
   ui.commuteOptions.hidden = commute.workplace === null
   renderSlider(ui.commuteMax, ui.commuteMaxValue, commute.maxMinutes, formatMinutes)
   ui.commuteHint.textContent = COMMUTE_MODE_HINTS[commute.mode]
@@ -327,7 +331,7 @@ function renderResults(context: AppContext, state: AppState): void {
   renderSummary(ui.summaryHeadline, ui.summaryDetail, ui.legend, counts, selection, context.hexAreaKm2, addresses)
 }
 
-function render(context: AppContext, state: AppState, update: (next: AppState) => void, rowHandlers: AmenityListHandlers): void {
+function render(context: AppContext, state: AppState, onClose: () => void, rowHandlers: AmenityListHandlers): CommuteSpot | null {
   const { selection } = state
   setMatchColor(context.map, fillColorExpression(selection))
   const detail = describeSelected(context, state)
@@ -335,9 +339,10 @@ function render(context: AppContext, state: AppState, update: (next: AppState) =
   setSelectedAddress(context.map, detail?.kind === 'address' ? detail.position : null)
   renderFilters(state, rowHandlers)
   renderResults(context, state)
-  const commute = describeCommute(state, selectedSpot(context, detail))
-  renderDetail(ui.detail, detail, selection, commute, () => update({ ...state, selected: null }))
+  const spot = selectedSpot(context, detail)
+  renderDetail(ui.detail, detail, selection, describeCommute(state, spot), onClose)
   placeDetail(context, detail)
+  return spot
 }
 
 function createModeSwitch(onSelect: (mode: CommuteMode) => void): void {
@@ -386,14 +391,24 @@ function createStreetLoader(): () => Promise<ReadonlyArray<StreetEntry>> {
 function startApp(context: AppContext, initial: AppState): void {
   // The one piece of mutable state: the latest UI state, replaced on each change.
   let state = initial
-  let frame = 0
-  const update = (next: AppState, afterRender?: () => void): void => {
+  let scheduled = false
+  const closeDetail = (): void => update({ ...state, selected: null })
+  const update = (next: AppState): void => {
+    const previous = state
     const maxCommute = next.commute.times === null ? null : next.commute.maxMinutes
     state = { ...next, selection: { ...next.selection, maxCommute } }
-    cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => {
-      render(context, state, update, rowHandlers)
-      afterRender?.()
+    // A late download in the same frame must not cancel a selection or a request for route details.
+    if (scheduled) return
+    scheduled = true
+    requestAnimationFrame(() => {
+      scheduled = false
+      const wasPopup = context.detailPopup.isOpen()
+      const spot = render(context, state, closeDetail, rowHandlers)
+      const changed = state.selected !== previous.selected
+      if (state.selected !== null && (changed || (wasPopup && !popupLayout.matches))) revealDetail(context)
+      if (spot && state.commute.times && (changed || state.commute.times !== previous.commute.times)) {
+        client.findLegs(spot)
+      }
     })
   }
   const toggleAmenity = (amenity: Amenity): void => {
@@ -455,7 +470,7 @@ function startApp(context: AppContext, initial: AppState): void {
   const client = createCommuteClient(startCommuteWorker, new URL('data/', document.baseURI).href, {
     onTimes: (times) => {
       const commute = { ...state.commute, times, message: '' }
-      update({ ...state, commute, selectedLegs: null }, askForLegs)
+      update({ ...state, commute, selectedLegs: null })
       const { hexes, avoid } = context.overview
       setOverviewHexes(context.map, hexFeatureCollection(hexes, avoid, allIndexes(hexes), times.overview))
       reloadDetail()
@@ -465,12 +480,8 @@ function startApp(context: AppContext, initial: AppState): void {
     // Old times can belong to a different address or mode, so remove them.
     onError: (message) => updateCommute({ times: null, message: `Could not find the commute times. ${message}` }),
   })
-  const askForLegs = (): void => {
-    const spot = selectedSpot(context, describeSelected(context, state))
-    if (spot !== null && state.commute.times !== null) client.findLegs(spot)
-  }
   const search = (workplace: Workplace, mode: CommuteMode): void => {
-    updateCommute({ workplace, mode, message: 'Finding the commute times…' })
+    updateCommute({ workplace, mode, times: null, message: COMMUTE_PENDING })
     client.findTimes(workplace, mode)
   }
   startAddressBox(ui.work, addressSource, ({ label, position }) => {
@@ -480,7 +491,7 @@ function startApp(context: AppContext, initial: AppState): void {
     search(workplace, state.commute.mode)
   })
   ui.work.input.addEventListener('input', () => {
-    if (ui.work.input.value !== '' || state.commute.workplace === null) return
+    if (state.commute.workplace === null || ui.work.input.value === state.commute.workplace.label) return
     client.cancel()
     setWorkMarker(context.map, context.workMarker, null)
     updateCommute({ workplace: null, times: null, message: '' })
@@ -489,11 +500,7 @@ function startApp(context: AppContext, initial: AppState): void {
     if (state.commute.workplace !== null) search(state.commute.workplace, mode)
   })
   ui.commuteMax.addEventListener('input', () => updateCommute({ maxMinutes: Number(ui.commuteMax.value) }))
-  const select = (selected: Selected | null): void =>
-    update({ ...state, selected }, () => {
-      revealDetail(context)
-      askForLegs()
-    })
+  const select = (selected: Selected | null): void => update({ ...state, selected })
   onMapClick(context.map, {
     onAddress: (chunk, index) => select({ kind: 'address', chunk, index }),
     onHex: (cell) => select(cell === null ? null : { kind: 'hex', cell }),
@@ -506,7 +513,7 @@ function startApp(context: AppContext, initial: AppState): void {
   context.map.on('resize', () => {
     if (context.detailPopup.isOpen()) panPopupIntoView(context.map, context.detailPopup)
   })
-  render(context, state, update, rowHandlers)
+  render(context, state, closeDetail, rowHandlers)
   loadPlaces()
     .then((places) => update({ ...state, places }))
     .catch((error: unknown) => showError(`Could not load the place names. ${errorText(error)}`))

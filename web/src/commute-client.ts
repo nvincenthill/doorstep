@@ -40,29 +40,47 @@ export function createCommuteClient(
   // A person can change the address or the mode before the search is done. Only
   // the answer to the newest search counts.
   let latest = 0
+  let active = false
 
   const receive = (response: CommuteResponse): void => {
-    if (response.search !== latest) return
+    if (!active || response.search !== latest) return
     if (response.kind === 'times') handlers.onTimes(response.times)
     else if (response.kind === 'legs') handlers.onLegs(response.spot, response.legs)
     else handlers.onError(response.message)
   }
+  const workerFailed = (message: string): void => {
+    // A worker whose script failed to load cannot answer the next request.
+    worker = null
+    if (!active) return
+    active = false
+    handlers.onError(message || 'The search did not start')
+  }
   const send = (request: CommuteRequest): void => {
-    if (worker === null) {
-      worker = startWorker()
-      worker.onMessage(receive)
-      worker.onError((message) => handlers.onError(message || 'The search did not start'))
+    try {
+      if (worker === null) {
+        const next = startWorker()
+        worker = next
+        next.onMessage(receive)
+        next.onError((message) => {
+          if (worker === next) workerFailed(message)
+        })
+      }
+      worker.postMessage(request)
+    } catch (error: unknown) {
+      workerFailed(error instanceof Error ? error.message : '')
     }
-    worker.postMessage(request)
   }
   return {
     findTimes: (work, mode) => {
       latest += 1
+      active = true
       send({ kind: 'times', search: latest, work: { lon: work.lon, lat: work.lat }, mode, dataFolder })
     },
-    findLegs: (spot) => send({ kind: 'legs', search: latest, spot }),
+    findLegs: (spot) => {
+      if (active) send({ kind: 'legs', search: latest, spot })
+    },
     cancel: () => {
-      latest += 1
+      active = false
     },
   }
 }

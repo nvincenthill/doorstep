@@ -21,7 +21,7 @@ export interface Suggestion {
 }
 
 // People type the long form, and the data uses the short one.
-const ABBREVIATIONS: Readonly<Record<string, string>> = {
+const ABBREVIATIONS = new Map(Object.entries({
   street: 'st',
   avenue: 'ave',
   boulevard: 'blvd',
@@ -37,25 +37,25 @@ const ABBREVIATIONS: Readonly<Record<string, string>> = {
   south: 's',
   east: 'e',
   west: 'w',
-}
+}))
 
-// Some counties use a different short form. Only the data needs these: a person
-// who types "te" can want "Telegraph".
-const DATA_VARIANTS: Readonly<Record<string, string>> = {
+// A county short form can also be a prefix. "Te" can mean "Terrace" or the start of "Telegraph".
+const DATA_VARIANTS = new Map(Object.entries({
   av: 'ave',
   wy: 'way',
   ci: 'cir',
   te: 'ter',
   bl: 'blvd',
   lp: 'loop',
-}
+}))
 
 function words(text: string): ReadonlyArray<string> {
   return text
     .toLowerCase()
+    .replaceAll('.', '')
     .split(/[\s,]+/)
     .filter((word) => word !== '')
-    .map((word) => ABBREVIATIONS[word] ?? word)
+    .map((word) => ABBREVIATIONS.get(word) ?? word)
 }
 
 function parseStreetRow(row: unknown, cities: ReadonlyArray<string>): StreetEntry {
@@ -65,7 +65,7 @@ function parseStreetRow(row: unknown, cities: ReadonlyArray<string>): StreetEntr
   if (typeof name !== 'string' || city === undefined || !isUnknownArray(chunks) || !chunks.every(Number.isInteger)) {
     throw new Error('Street row has the wrong types')
   }
-  return { name, city, chunks: chunks.map(Number), words: words(`${name} ${city}`).map((word) => DATA_VARIANTS[word] ?? word) }
+  return { name, city, chunks: chunks.map(Number), words: words(`${name} ${city}`).map((word) => DATA_VARIANTS.get(word) ?? word) }
 }
 
 export function parseStreetIndex(json: unknown): ReadonlyArray<StreetEntry> {
@@ -80,17 +80,15 @@ export function parseStreetIndex(json: unknown): ReadonlyArray<StreetEntry> {
 const HOUSE_NUMBER = /^\d+[a-z]?$/
 
 export function parseQuery(text: string): AddressQuery {
-  const [first, ...rest] = words(text)
+  // A pasted address can include a state and ZIP code. The index ends at the city.
+  const local = text.trim().replace(/[,\s]+9\d{4}(?:-\d{4})?$/, '').replace(/,\s*ca(?:lifornia)?$|\s+ca$/i, '')
+  const [first, ...rest] = words(local)
   if (first !== undefined && HOUSE_NUMBER.test(first)) return { number: first.toUpperCase(), words: rest }
   return { number: null, words: first === undefined ? [] : [first, ...rest] }
 }
 
 export function streetLabel(street: StreetEntry): string {
   return street.city === '' ? street.name : `${street.name}, ${street.city}`
-}
-
-function matches(street: StreetEntry, queryWords: ReadonlyArray<string>): boolean {
-  return queryWords.every((word) => street.words.some((streetWord) => streetWord.startsWith(word)))
 }
 
 export function suggestAddresses(
@@ -100,9 +98,18 @@ export function suggestAddresses(
 ): ReadonlyArray<Suggestion> {
   const query = parseQuery(text)
   if (query.words.length === 0) return []
-  const found = streets.filter((street) => matches(street, query.words))
+  const expanded = query.words.map((word) => DATA_VARIANTS.get(word) ?? word)
+  const found = streets.filter((street) =>
+    query.words.every((word, index) => street.words.some((part) => part.startsWith(word) || part === expanded[index])),
+  )
+  // "South San Francisco" can also match "San Francisco" by prefix. Honor the full label first.
+  const exact = found.find(
+    (street) => street.words.length === expanded.length && expanded.every((word, index) => street.words[index] === word),
+  )
   // A short name is usually the main street that the person means ("Market St", not "Market Place Dr").
-  const ranked = [...found].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name))
+  const ranked = [...found].sort((a, b) =>
+    Number(b === exact) - Number(a === exact) || a.name.length - b.name.length || a.name.localeCompare(b.name),
+  )
   return ranked.slice(0, limit).map((street) => ({
     label: query.number === null ? streetLabel(street) : `${query.number} ${streetLabel(street)}`,
     street,
@@ -114,16 +121,21 @@ function numericPart(number: string): number {
   return Number.parseInt(number, 10) || 0
 }
 
+// Compare numbers the same way within a file and across all files for a street.
+export function closestHouse<T>(candidates: ReadonlyArray<T>, number: string | null, house: (item: T) => string): T | null {
+  const first = candidates[0]
+  if (first === undefined || number === null) return first ?? null
+  const exact = candidates.find((item) => house(item).toUpperCase() === number)
+  if (exact !== undefined) return exact
+  const target = numericPart(number)
+  const distance = (item: T): number => Math.abs(numericPart(house(item)) - target)
+  return candidates.reduce((best, item) => (distance(item) < distance(best) ? item : best))
+}
+
 // The exact number if the street has it, or else the nearest number on the street.
 export function findAddressIndex(text: AddressText, street: StreetEntry, number: string | null): number | null {
   const onStreet = text.number
     .map((_, index) => index)
     .filter((index) => text.streets[text.street[index] ?? -1] === street.name && text.cities[text.city[index] ?? -1] === street.city)
-  if (onStreet.length === 0) return null
-  if (number === null) return onStreet[0] ?? null
-  const exact = onStreet.find((index) => text.number[index]?.toUpperCase() === number)
-  if (exact !== undefined) return exact
-  const target = numericPart(number)
-  const distance = (index: number): number => Math.abs(numericPart(text.number[index] ?? '') - target)
-  return onStreet.reduce((best, index) => (distance(index) < distance(best) ? index : best))
+  return closestHouse(onStreet, number, (index) => text.number[index] ?? '')
 }

@@ -1,6 +1,6 @@
 import { addressLabel, type AddressIndex } from './address-binary'
 import type { ChunkCache, LoadedChunk } from './address-loader'
-import { findAddressIndex, suggestAddresses, type StreetEntry, type Suggestion } from './address-search'
+import { closestHouse, findAddressIndex, suggestAddresses, type StreetEntry, type Suggestion } from './address-search'
 import { element } from './dom'
 import type { LonLat } from './hex-detail'
 
@@ -35,8 +35,6 @@ interface Match {
   readonly index: number
 }
 
-// A long street crosses chunks. Take the chunk with the exact number, or else
-// the first one with the street.
 async function findSuggestion(source: AddressSource, suggestion: Suggestion): Promise<Match | null> {
   const infos = suggestion.street.chunks.flatMap((position) => source.index.chunks[position] ?? [])
   const loaded = await Promise.all(infos.map((info) => source.chunks.load(info)))
@@ -44,8 +42,7 @@ async function findSuggestion(source: AddressSource, suggestion: Suggestion): Pr
     const index = findAddressIndex(chunk.text, suggestion.street, suggestion.number)
     return index === null ? [] : [{ loaded: chunk, index }]
   })
-  const exact = matches.find(({ loaded: chunk, index }) => chunk.text.number[index]?.toUpperCase() === suggestion.number)
-  return exact ?? matches[0] ?? null
+  return closestHouse(matches, suggestion.number, ({ loaded: chunk, index }) => chunk.text.number[index] ?? '')
 }
 
 export async function findAddress(source: AddressSource, text: string): Promise<SearchResult> {
@@ -76,36 +73,46 @@ export function startAddressBox(
   }
   // A slow search must not overwrite the text that the person typed after it.
   let latest = 0
-  const search = async (): Promise<void> => {
+  const fail = (request: number) => (error: unknown): void => {
+    if (request === latest) showStatus(`The search failed. ${error instanceof Error ? error.message : ''}`)
+  }
+  const search = (): void => {
     if (ui.input.value.trim() === '') return
+    latest += 1
     const request = latest
-    const { found, message } = await findAddress(source, ui.input.value)
-    if (request !== latest) return
-    showStatus(message)
-    if (found !== null) onFound(found)
+    findAddress(source, ui.input.value)
+      .then(({ found, message }) => {
+        if (request !== latest) return
+        showStatus(message)
+        if (found !== null) onFound(found)
+      })
+      .catch(fail(request))
   }
-  const fail = (error: unknown): void => {
-    showStatus(`The search failed. ${error instanceof Error ? error.message : ''}`)
-  }
-  ui.input.addEventListener('focus', () => void source.loadStreets().catch(fail), { once: true })
+  ui.input.addEventListener('focus', () => void source.loadStreets().catch(fail(latest)), { once: true })
   ui.input.addEventListener('input', (event) => {
     latest += 1
+    const request = latest
     showStatus('')
+    if (ui.input.value.trim() === '') {
+      ui.suggestions.replaceChildren()
+      return
+    }
     // A pick from the list arrives as an input event that is not typing.
     if (!(event instanceof InputEvent) || event.inputType === 'insertReplacementText') {
-      search().catch(fail)
+      search()
       return
     }
     source
       .loadStreets()
       .then((all) => {
+        if (request !== latest) return
         const options = suggestAddresses(all, ui.input.value, MAX_SUGGESTIONS)
         ui.suggestions.replaceChildren(...options.map((option) => element('option', { attributes: { value: option.label } })))
       })
-      .catch(fail)
+      .catch(fail(request))
   })
   ui.form.addEventListener('submit', (event) => {
     event.preventDefault()
-    search().catch(fail)
+    search()
   })
 }

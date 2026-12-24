@@ -373,7 +373,12 @@ function startDialog(dialog: HTMLDialogElement, opener: HTMLButtonElement): void
 function createStreetLoader(): () => Promise<ReadonlyArray<StreetEntry>> {
   const streets: { request: Promise<ReadonlyArray<StreetEntry>> | null } = { request: null }
   return () => {
-    streets.request ??= fetchJson(`${import.meta.env.BASE_URL}data/addresses/streets.json`).then(parseStreetIndex)
+    streets.request ??= fetchJson(`${import.meta.env.BASE_URL}data/addresses/streets.json`)
+      .then(parseStreetIndex)
+      .catch((error: unknown) => {
+        streets.request = null
+        throw error
+      })
     return streets.request
   }
 }

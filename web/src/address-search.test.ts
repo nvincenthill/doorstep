@@ -59,6 +59,29 @@ describe('suggestAddresses', () => {
     expect(suggestAddresses(streets, 'ridge', 5)[0]?.label).toBe('Ridge Rd')
   })
 
+  it('finds the same street when a person selects a suggestion with a county short form', () => {
+    const county = parseStreetIndex({ cities: ['Fremont'], streets: [['Southerland Wy', 0, [2]], ['Park Lp', 0, [3]]] })
+    for (const query of ['Southerland Way', 'Park Loop']) {
+      const [choice] = suggestAddresses(county, query, 1)
+      if (!choice) throw new Error('Expected a suggestion')
+      expect(suggestAddresses(county, choice.label, 1)).toEqual([choice])
+    }
+  })
+
+  it('prefers the chosen city when a shorter city also matches the prefixes', () => {
+    const similar = parseStreetIndex({
+      cities: ['San Francisco', 'South San Francisco'],
+      streets: [['1st St', 0, [1]], ['1st St', 1, [2]]],
+    })
+    expect(suggestAddresses(similar, '1st St, South San Francisco', 1)[0]?.street.city).toBe('South San Francisco')
+  })
+
+  it('accepts punctuation, the state and a ZIP code in a pasted address', () => {
+    const query = '123 Market St., San Francisco, CA 94105-1234'
+    expect(suggestAddresses(streets, query, 1)[0]?.label).toBe('123 Market St, San Francisco')
+    expect(suggestAddresses(streets, 'Market Street, San Francisco, California', 1)[0]?.street.name).toBe('Market St')
+  })
+
   it('stops at the limit', () => {
     expect(suggestAddresses(streets, '21st', 1)).toHaveLength(1)
   })

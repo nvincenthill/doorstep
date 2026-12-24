@@ -29,11 +29,21 @@ export function selectAmenity(selection: Selection, amenity: Amenity): Selection
 }
 
 export function selectAvoidType(selection: Selection, type: AvoidType): Selection {
+  const amenities = selection.amenities.filter((amenity) => !isPaired(amenity, type))
   return {
     ...selection,
-    amenities: selection.amenities.filter((amenity) => !isPaired(amenity, type)),
+    amenities,
+    radiusOverrides: selection.amenities
+      .filter((amenity) => isPaired(amenity, type))
+      .reduce(withoutOverride, selection.radiusOverrides),
     avoid: toggleAvoidType(selection.avoid, type),
   }
+}
+
+// Wait for the end of a drag. A slider can pass an own limit on the way to another value.
+export function commitDefaultRadius(selection: Selection, radius: number): Selection {
+  const radiusOverrides = Object.fromEntries(Object.entries(selection.radiusOverrides).filter(([, own]) => own !== radius))
+  return { ...selection, radius, radiusOverrides }
 }
 
 // A limit equal to the default is no override, so the row does not show it as its own.

@@ -62,7 +62,7 @@ import {
 import { groupPlacesByAmenity, type PlacesByAmenity } from './nearest'
 import { createChips, renderDetail, renderSlider, renderSummary, syncChips } from './panel'
 import { fillColorExpression, hasFilter, summarize, type Selection } from './scoring'
-import { selectAmenity, selectAvoidType, setAmenityRadius } from './selection'
+import { commitDefaultRadius, selectAmenity, selectAvoidType, setAmenityRadius } from './selection'
 import { startShare } from './share'
 import { selectionFromHash, selectionToHash, type UrlLimits } from './url-state'
 
@@ -293,19 +293,19 @@ function writeHash(selection: Selection): void {
 }
 
 function rangeOf(input: HTMLInputElement): UrlLimits['radius'] {
-  return { min: Number(input.min), max: Number(input.max) }
+  return { min: Number(input.min), max: Number(input.max), step: Number(input.step) }
 }
 
-function initialSelection(): Selection {
+function readSelection(hash: string): Selection {
   const fallback = {
     amenities: DEFAULT_AMENITIES,
-    radius: Number(ui.radius.value),
+    radius: Number(ui.radius.defaultValue),
     radiusOverrides: {},
     avoid: [],
-    avoidRadius: Number(ui.avoidRadius.value),
+    avoidRadius: Number(ui.avoidRadius.defaultValue),
   }
   const limits = { radius: rangeOf(ui.radius), avoidRadius: rangeOf(ui.avoidRadius) }
-  return { ...selectionFromHash(window.location.hash, fallback, limits), maxCommute: null }
+  return { ...selectionFromHash(hash, fallback, limits), maxCommute: null }
 }
 
 function sliderRange(input: HTMLInputElement): SliderRange {
@@ -424,14 +424,24 @@ function startApp(context: AppContext, initial: AppState): void {
       ui.results.scrollIntoView({ block: 'nearest' })
     }
   })
-  createChips(ui.avoidChips, AVOID_LABELS, AVOID_TYPES, (type) =>
-    update({ ...state, selection: selectAvoidType(state.selection, type) }),
-  )
+  window.addEventListener('hashchange', (event) => {
+    const selection = readSelection(new URL(event.newURL).hash)
+    ui.avoidSection.open = selection.avoid.length > 0
+    update({ ...state, selection, openAmenity: null })
+  })
+  createChips(ui.avoidChips, AVOID_LABELS, AVOID_TYPES, (type) => {
+    const selection = selectAvoidType(state.selection, type)
+    const openAmenity = selection.amenities.find((item) => item === state.openAmenity) ?? null
+    update({ ...state, selection, openAmenity })
+  })
   ui.avoidRadius.addEventListener('input', () =>
     update({ ...state, selection: { ...state.selection, avoidRadius: Number(ui.avoidRadius.value) } }),
   )
   ui.radius.addEventListener('input', () =>
     update({ ...state, selection: { ...state.selection, radius: Number(ui.radius.value) } }),
+  )
+  ui.radius.addEventListener('change', () =>
+    update({ ...state, selection: commitDefaultRadius(state.selection, Number(ui.radius.value)) }),
   )
   const addressSource: AddressSource = {
     index: context.addressIndex,
@@ -614,7 +624,7 @@ async function loadData(): Promise<AppData> {
 async function main(): Promise<void> {
   const [map, data] = await Promise.all([createMap(requireElement('map', HTMLDivElement)), loadData()])
   const initial: AppState = {
-    selection: initialSelection(),
+    selection: readSelection(window.location.hash),
     commute: {
       workplace: null,
       mode: DEFAULT_COMMUTE_MODE,

@@ -84,7 +84,7 @@ Each slice is end-to-end, demoable, and verifiable. Slice 1 is the thinnest thin
 - [x] Map results — keep the summary and key closed by default. Let a button show and hide the latest results.
 - [x] Sidebar polish — reduce repeated labels and dividers. Keep active limits visible. Give Share and the coffee action separate buttons and check both dialogs on desktop and phone.
 - [x] Address search — check a street that spans several files, similar city names, pasted addresses and a failed download.
-- [ ] Shared filters — check bad links, changes in the same tab, slider limits and conflicts between filters.
+- [x] Shared filters — check bad links, changes in the same tab, slider limits and conflicts between filters.
 - [ ] Commute and map details — check a change of address or mode, late results and the phone layout.
 
 ## Stretch

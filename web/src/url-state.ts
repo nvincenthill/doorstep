@@ -10,6 +10,7 @@ export type UrlSelection = Pick<Selection, 'amenities' | 'radius' | 'radiusOverr
 export interface Range {
   readonly min: number
   readonly max: number
+  readonly step: number
 }
 
 export interface UrlLimits {
@@ -32,22 +33,10 @@ export function selectionToHash(selection: UrlSelection): string {
   return [...parts, ...avoid].join('&')
 }
 
-function hashParams(hash: string): ReadonlyMap<string, string> {
-  const pairs = hash
-    .replace(/^#/, '')
-    .split('&')
-    .filter((part) => part.includes('='))
-    .map((part): [string, string] => {
-      const [key = '', ...rest] = part.split('=')
-      return [key, decodeURIComponent(rest.join('='))]
-    })
-  return new Map(pairs)
-}
-
-function numberInRange(text: string | undefined, range: Range): number | null {
-  if (text === undefined || !/^\d+$/.test(text)) return null
+function numberInRange(text: string | null | undefined, range: Range): number | null {
+  if (!text || !/^\d+$/.test(text)) return null
   const value = Number(text)
-  return value >= range.min && value <= range.max ? value : null
+  return value >= range.min && value <= range.max && (value - range.min) % range.step === 0 ? value : null
 }
 
 interface AmenityChoice {
@@ -71,17 +60,18 @@ function parseAmenities(text: string, range: Range): ReadonlyArray<AmenityChoice
 // A link with a bad value still opens: each bad part falls back to the
 // default, and the good parts stay.
 export function selectionFromHash(hash: string, fallback: UrlSelection, limits: UrlLimits): UrlSelection {
-  const params = hashParams(hash)
+  // URLSearchParams can read the other filters even if a percent escape is incomplete.
+  const params = new URLSearchParams(hash.replace(/^#/, ''))
   const amenityText = params.get('a')
-  const choices = amenityText === undefined ? null : parseAmenities(amenityText, limits.radius)
-  const avoidText = params.get('x')
-  const avoidNames = avoidText === undefined ? [] : avoidText.split(',')
+  const choices = parseAmenities(amenityText ?? '', limits.radius)
+  const avoidNames = params.get('x')?.split(',') ?? []
   const avoid = AVOID_TYPES.filter((type) => avoidNames.includes(type))
   const isRejected = (amenity: Amenity): boolean => avoid.some((type) => AVOID_PAIRS[amenity] === type)
-  const chosen = choices === null ? fallback.amenities : choices.map((choice) => choice.amenity)
+  // Only an explicit empty list means that the person cleared the last amenity.
+  const chosen = choices.length === 0 && amenityText !== '' ? fallback.amenities : choices.map((choice) => choice.amenity)
   const amenities = AMENITIES.filter((amenity) => chosen.includes(amenity) && !isRejected(amenity))
   const radius = numberInRange(params.get('r'), limits.radius) ?? fallback.radius
-  const ownLimits = (choices ?? []).flatMap(({ amenity, radius: own }): ReadonlyArray<[Amenity, number]> =>
+  const ownLimits = choices.flatMap(({ amenity, radius: own }): ReadonlyArray<[Amenity, number]> =>
     own === null || own === radius || !amenities.includes(amenity) ? [] : [[amenity, own]],
   )
   const radiusOverrides: RadiusOverrides = Object.fromEntries(ownLimits)

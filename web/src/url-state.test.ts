@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { selectionFromHash, selectionToHash, type UrlSelection } from './url-state'
 
-const limits = { radius: { min: 200, max: 1500 }, avoidRadius: { min: 200, max: 5000 } }
+const limits = { radius: { min: 200, max: 1500, step: 50 }, avoidRadius: { min: 200, max: 5000, step: 100 } }
 const fallback: UrlSelection = {
   amenities: ['grocery', 'park', 'gym', 'coffee'],
   radius: 500,
@@ -44,6 +44,21 @@ describe('selectionFromHash', () => {
 
   it('keeps an empty amenity list', () => {
     expect(selectionFromHash('#a=&r=500', fallback, limits).amenities).toEqual([])
+  })
+
+  it('keeps valid filters when a link contains a bad percent escape', () => {
+    const link = '#a=gym%2Ccoffee%3A300&r=%E0%A4%A&x=airport&xr=900'
+    expect(selectionFromHash(link, fallback, limits)).toEqual({
+      ...fallback, amenities: ['gym', 'coffee'], radiusOverrides: { coffee: 300 }, avoid: ['airport'], avoidRadius: 900,
+    })
+    expect(selectionFromHash('#a=%ZZ&r=700', fallback, limits)).toEqual({ ...fallback, radius: 700 })
+  })
+
+  it('rejects distances between slider steps for all three kinds of limit', () => {
+    const link = '#a=park:721,coffee:300&r=575&x=airport&xr=550'
+    expect(selectionFromHash(link, fallback, limits)).toEqual({
+      ...fallback, amenities: ['park', 'coffee'], radiusOverrides: { coffee: 300 }, avoid: ['airport'],
+    })
   })
 
   it('drops unknown names and values out of range', () => {

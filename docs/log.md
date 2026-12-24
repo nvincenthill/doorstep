@@ -61,3 +61,4 @@
 - 2026-12-23 13:56 — The Share dialog uses plain links to each service, with no scripts from them, so no service can track a visitor before a click. The link has the filters but not the work address.
 - 2026-12-23 14:03 — Keep one divider and show commute and avoidance limits only when active so the amenity list is easier to scan. Share and Buy me a coffee on X each have a 44 px button. Both fit on one row at a screen width of 320 px.
 - 2026-12-23 17:05 — Compare house numbers across all files for a street. A search for 5981 Mission St now finds 5982. Accept the short forms in suggestions, prefer the full city name and retry a failed street download.
+- 2026-12-23 17:06 — Read shared filters on a change to the URL in the same tab. Use the defaults for invalid distances so the slider, label and map agree. Drop a custom limit if the default ends at that value.
